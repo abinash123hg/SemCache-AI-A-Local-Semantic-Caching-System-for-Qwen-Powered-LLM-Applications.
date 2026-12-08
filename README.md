@@ -16,6 +16,11 @@ The page also shows a dashboard: calls, errors, time, cost and alerts.
 Each chat is saved separately. Use **New chat** to start one, and open old ones
 from **Recents** in the sidebar.
 
+## Analysis page
+
+Analytics, Cache Explorer, Benchmark (cache time vs model time) and Settings.
+The button at the bottom of the sidebar switches between day and dark mode.
+
 ## Limitations and fixes
 
 | Limitation | Fix in this project |

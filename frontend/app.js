@@ -26,7 +26,7 @@ async function send(url, method, body) {
 
 function showPage(name) {
   get("chat").hidden = get("input-bar").hidden = name !== "chat";
-  get("dashboard").hidden = name !== "dashboard";
+  get("analysis").hidden = name !== "analysis";
 }
 
 function addMessage(role, text, savedQuestion) {
@@ -130,27 +130,109 @@ async function ask() {
   }
 }
 
-async function openDashboard() {
-  if (busy) return;
-  get("title").textContent = "Dashboard";
-  showPage("dashboard");
+const seconds = (ms) => (ms ? (ms / 1000).toFixed(2) + " s" : "-");
+
+async function loadAnalytics() {
   const s = await send("/stats", "GET");
   get("alerts").textContent = s.alerts.join(" ");
   get("total").textContent = s.total;
   get("hits").textContent = s.hits;
   get("errors").textContent = s.errors;
-  get("time").textContent = (s.average_ms / 1000).toFixed(1) + " s";
+  get("time").textContent = seconds(s.average_ms);
   get("cost").textContent = "$" + Number(s.spend_today.toFixed(4));
 }
 
+async function loadExplorer() {
+  const entries = await send("/answers", "GET");
+  get("entries").innerHTML = entries.length ? "" : "<p>The cache is empty.</p>";
+  for (const entry of entries) {
+    const box = document.createElement("div");
+    box.className = "entry";
+    const question = document.createElement("b");
+    question.textContent = entry.question;
+    const answer = document.createElement("p");
+    answer.textContent = entry.answer.slice(0, 200);
+    const remove = document.createElement("button");
+    remove.textContent = "Delete";
+    remove.onclick = async () => {
+      await send("/wrong", "POST", { question: entry.question });
+      loadExplorer();
+    };
+    box.append(question, answer, remove);
+    get("entries").append(box);
+  }
+}
+
+async function loadBenchmark() {
+  const s = await send("/stats", "GET");
+  get("model-time").textContent = seconds(s.model_ms);
+  get("cache-time").textContent = seconds(s.cache_ms);
+  get("speed").textContent =
+    s.model_ms && s.cache_ms
+      ? "Cache is " + (s.model_ms / s.cache_ms).toFixed(1) + " times faster."
+      : "Ask a question twice to compare.";
+}
+
+async function loadSettings() {
+  const s = await send("/settings", "GET");
+  get("models").textContent = "Chat model: " + s.chat_model + " | Embedding model: " + s.embed_model;
+  get("similarity").value = s.similarity;
+  get("hours").value = s.hours;
+  get("saved").textContent = "";
+}
+
+const loaders = {
+  analytics: loadAnalytics,
+  explorer: loadExplorer,
+  benchmark: loadBenchmark,
+  settings: loadSettings,
+};
+
+function openTab(name) {
+  for (const tab of document.querySelectorAll(".tab")) tab.hidden = tab.id !== name;
+  for (const button of document.querySelectorAll("[data-tab]")) {
+    button.classList.toggle("active", button.dataset.tab === name);
+  }
+  loaders[name]();
+}
+
+function openAnalysis() {
+  if (busy) return;
+  get("title").textContent = "Analysis";
+  showPage("analysis");
+  openTab("analytics");
+}
+
+for (const button of document.querySelectorAll("[data-tab]")) {
+  button.onclick = () => openTab(button.dataset.tab);
+}
+
+get("save-settings").onclick = async () => {
+  const result = await send("/settings", "POST", {
+    similarity: Number(get("similarity").value),
+    hours: Number(get("hours").value),
+  });
+  get("saved").textContent = result.message || "Please enter valid values.";
+};
+
+// Day / dark theme, remembered by the browser.
+function setTheme(day) {
+  document.documentElement.classList.toggle("day", day);
+  get("theme").textContent = day ? "Dark mode" : "Day mode";
+  localStorage.setItem("theme", day ? "day" : "dark");
+}
+get("theme").onclick = () => setTheme(!document.documentElement.classList.contains("day"));
+setTheme(localStorage.getItem("theme") === "day");
+
 get("new").onclick = newChat;
-get("open-dashboard").onclick = openDashboard;
+get("open-analysis").onclick = openAnalysis;
 get("ask").onclick = ask;
 get("question").onkeydown = (event) => {
   if (event.key === "Enter") ask();
 };
 get("clear").onclick = async () => {
+  if (!confirm("Delete all saved answers?")) return;
   await send("/clear", "POST");
-  alert("Cache cleared.");
+  loadExplorer();
 };
 newChat();

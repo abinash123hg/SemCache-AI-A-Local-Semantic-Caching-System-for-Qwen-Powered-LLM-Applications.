@@ -90,6 +90,17 @@ class CacheTest(unittest.TestCase):
         cache.delete_chat(chat)
         self.assertEqual((cache.chats(), cache.messages(chat)), ([], []))
 
+    def test_settings_are_saved(self):
+        self.assertEqual(cache.settings(), {"similarity": 0.90, "hours": 24})
+        cache.change_settings(0.95, 2)
+        self.assertEqual(cache.settings(), {"similarity": 0.95, "hours": 2})
+
+    def test_benchmark_compares_cache_and_model_time(self):
+        cache.log("q", "a", ms=2000)
+        cache.log("q", "a", hit=True, ms=100)
+        s = cache.stats()
+        self.assertEqual((s["model_ms"], s["cache_ms"]), (2000, 100))
+
 
 if __name__ == "__main__":
     unittest.main()
