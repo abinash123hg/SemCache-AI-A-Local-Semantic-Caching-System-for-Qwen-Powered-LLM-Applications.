@@ -129,12 +129,13 @@ def is_follow_up(question):
     return len(question.split()) <= 2 or bool(words & FOLLOW_UP_WORDS)
 
 
-def find(vector, question=""):
-    """Return the most similar saved answer, or None."""
+def find(vector, question="", version=""):
+    """Return the most similar saved answer written with the same rules, or None."""
     current = settings()
     oldest_allowed = time.time() - current["hours"] * 3600
     result = answers().query(query_embeddings=[vector], n_results=5,
-                             where={"created": {"$gt": oldest_allowed}})
+                             where={"$and": [{"created": {"$gt": oldest_allowed}},
+                                             {"version": version}]})
     # results come nearest first
     for data, distance in zip(result["metadatas"][0], result["distances"][0]):
         if 1 - distance < current["similarity"]:
@@ -147,11 +148,11 @@ def find(vector, question=""):
     return None
 
 
-def save(question, vector, answer, tokens):
+def save(question, vector, answer, tokens, version=""):
     collection = answers()
     collection.add(ids=[str(uuid.uuid4())], embeddings=[vector],
-                   metadatas=[{"question": question, "answer": answer,
-                               "tokens": tokens, "created": time.time()}])
+                   metadatas=[{"question": question, "answer": answer, "tokens": tokens,
+                               "created": time.time(), "version": version}])
     # keep only the newest answers
     if collection.count() > MAX_ANSWERS:
         saved = collection.get(include=["metadatas"])

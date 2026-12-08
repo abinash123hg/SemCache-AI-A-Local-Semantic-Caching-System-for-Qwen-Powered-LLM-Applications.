@@ -1,5 +1,6 @@
 """Talks to Ollama, which runs the AI models on your own computer."""
 
+import hashlib
 import json
 
 import httpx
@@ -16,6 +17,9 @@ RULES = (
     "Explain in detail only if the user asks. "
     "Do not add extra facts. If you are not sure, say you are not sure."
 )
+
+# Changes whenever RULES changes, so answers written with older rules are not reused.
+PROMPT_VERSION = hashlib.sha1(RULES.encode()).hexdigest()[:8]
 
 
 def embed(text):

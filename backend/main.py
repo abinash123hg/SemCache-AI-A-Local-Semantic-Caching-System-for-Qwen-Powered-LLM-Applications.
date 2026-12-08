@@ -78,7 +78,7 @@ def reply(body):
         # an image makes every answer different, so it is never cached
         use_cache = not follow_up and not body.images and not cache.changes_with_time(question)
         vector = ollama.embed(question) if use_cache else None
-        found = cache.find(vector, question) if use_cache else None
+        found = cache.find(vector, question, ollama.PROMPT_VERSION) if use_cache else None
         if found:
             answer, tokens = found["answer"], found["tokens"]
             yield line({"piece": answer})
@@ -92,7 +92,7 @@ def reply(body):
                 tokens += count
                 yield line({"piece": piece})
             if use_cache:
-                cache.save(question, vector, answer, tokens)
+                cache.save(question, vector, answer, tokens, ollama.PROMPT_VERSION)
     except Exception as error:
         cache.log(question, error=str(error))
         yield line({"error": "Could not get an answer. Is Ollama running?"})
