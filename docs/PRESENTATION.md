@@ -1,4 +1,4 @@
-# SemCache AI — Presentation content (13 slides, verified)
+# SemCache AI — Presentation content (15 slides, verified)
 
 Every number below comes from `backend/evaluate.py` / `docs/results.json` and from
 `backend/cache.py`, `backend/ollama.py`, `backend/main.py`. Every reference was
@@ -33,13 +33,15 @@ Course: CUML1025 – Data Analytics and Machine Learning, Semester VI.
 | 01 | Problem and objectives | 04 |
 | 02 | Dataset | 05 |
 | 03 | Methodology | 06 |
-| 04 | System workflow | 07 |
-| 05 | Approach | 08 |
-| 06 | Literature survey | 09 |
-| 07 | Research gap | 10 |
-| 08 | Results and analysis | 11 |
-| 09 | Discussion and limitations | 12 |
-| 10 | References | 13 |
+| 04 | System architecture (diagram) | 07 |
+| 05 | Cache hit or miss, in simple words | 08 |
+| 06 | System workflow | 09 |
+| 07 | Approach | 10 |
+| 08 | Literature survey | 11 |
+| 09 | Research gap | 12 |
+| 10 | Results and analysis | 13 |
+| 11 | Discussion and limitations | 14 |
+| 12 | References | 15 |
 
 ## 4 · Problem and Objectives
 **Problem.** Repeated or paraphrased questions to a local LLM cost the same
@@ -76,7 +78,44 @@ Negatives 30: different numbers 12, opposite meaning 8, same topic 10.
 5. **Store** — on a miss Qwen answers, then question + answer + vector + version
    are saved; answers older than 24 h or beyond the newest 5000 are dropped.
 
-## 7 · System Workflow
+## 7 · System Architecture (diagram)
+Drawn as boxes and arrows on the slide (same idea as the architecture sheet):
+
+```
+Frontend (HTML + JS, one browser page)
+      ⇅  question / answer
+Backend — FastAPI :8000  (/chat · /stop · /chats · /answers ·
+                          /settings · /stats · /wrong · /evaluation)
+      ⇅  ask / reply                         ⇅ cosine search   ⇅ read / write
+Local models via Ollama             ChromaDB                SQLite
+qwen3.5:4b, nomic-embed-text        answers + vectors       chats, logs, settings
+```
+
+- **Hit:** similarity ≥ 0.90 and no guard fired → saved answer, no model call.
+- **Miss:** `qwen3.5:4b` writes a fresh answer, then question + answer + vector
+  are saved together.
+
+There is no exact-match table in this project: every lookup is one cosine search
+in ChromaDB with the τ = 0.90 setting, a 24-hour window and the current rule
+version. SQLite only holds chats, the call log and the settings.
+
+## 8 · Cache Hit or Miss — in Simple Words
+**The cache answers (hit)**
+- The question is cleaned and turned into one 768-number vector.
+- ChromaDB returns the 5 saved questions closest in meaning.
+- Reuse only if similarity ≥ 0.90 **and** no guard fires.
+- Guards: numbers differ, opposite words (max/min), today/latest, follow-up
+  ("it", "isliye"), old rule version.
+- The answer appears at once; the badge shows the score.
+
+**The model answers (miss)**
+- `qwen3.5:4b` writes the answer; it streams to the screen and Stop works.
+- Question, answer, vector and rule version are saved together.
+- Answers older than 24 h or beyond the newest 5000 are dropped.
+- On 102 pairs: 66 model calls instead of 102 (−35%), precision 100%, recall 50%.
+- At τ = 0.80–0.85 precision is 83–86%: more hits, more wrong ones.
+
+## 9 · System Workflow
 1. **Input** — question, optional image, chat history.
 2. **Normalise + embed** — one vector per question.
 3. **Search** — ChromaDB top-5, cosine, current rule version only.
@@ -89,7 +128,7 @@ prompt version `082fd6db`.
 Endpoints: `/chat`, `/stop`, `/chats`, `/answers`, `/settings`, `/stats`,
 `/wrong`, `/clear`, `/evaluation`, `/graph/{name}`.
 
-## 8 · Approach
+## 10 · Approach
 - Pipeline: normalise → embed → cosine top-5 → guards + τ → serve or call Qwen → save.
 - Storage split: vectors in ChromaDB (HNSW, cosine), logs/chats/settings in SQLite.
 - Safety first: a miss costs one LLM call, a wrong hit answers another question.
@@ -100,7 +139,7 @@ Endpoints: `/chat`, `/stop`, `/chats`, `/answers`, `/settings`, `/stats`,
 - Validation: `py_compile` + `node --check`, endpoint smoke tests, manual check of
   every false-hit case.
 
-## 9 · Literature Survey
+## 11 · Literature Survey
 | Paper | Year | Contribution / use here |
 |---|---|---|
 | Bang & Feng, GPTCache (NLP-OSS, ACL) | 2023 | Open-source semantic cache; exact + semantic cascade |
@@ -110,7 +149,7 @@ Endpoints: `/chat`, `/stop`, `/chats`, `/answers`, `/settings`, `/stats`,
 | Yan et al., ContextCache (PVLDB 18(12)) | 2025 | +10.9% precision, +14.8% recall vs GPTCache |
 | Liu et al. (arXiv:2508.07675) | 2025 | Mismatch-cost framing and adaptive eviction |
 
-## 10 · Research Gap
+## 12 · Research Gap
 **Existing work** — most systems target cloud APIs and large vector services;
 static thresholds give no error guarantee (the failure vCache and MeanCache
 document); little published evaluation of local 4B-class models on look-alike
@@ -120,7 +159,7 @@ questions (different numbers, opposite wording, Hinglish).
 calls); cheap rule guards on top of the cosine threshold; a public 102-pair
 benchmark with a τ sweep; measured −35% LLM calls with 0 false hits at τ = 0.90.
 
-## 11 · Results and Analysis
+## 13 · Results and Analysis
 | Mode | Precision | Recall | False hits | LLM calls |
 |---|---|---|---|---|
 | No cache | 100% | 0% | 0% | 102 |
@@ -137,7 +176,7 @@ and reaches 100% only at the default 0.90 where recall halves.
 Recall by kind: repeat 100%, paraphrase 40%; numbers/opposite/topic correctly
 refused. Recall by language: English 79%, Hinglish 32%, mixed 0%.
 
-## 12 · Discussion and Limitations
+## 14 · Discussion and Limitations
 **Supported** — the semantic layer reuses paraphrases an exact cache misses
 (17% → 50%); guards keep false hits at 0 even with a lower τ; expiry, eviction and
 the version filter keep the store fresh; fully local, no API cost.
@@ -148,7 +187,7 @@ miss); only 102 English/Hinglish pairs, no domain shift or long multi-turn test;
 0%). Future work: adaptive thresholds (vCache style), stronger embeddings,
 conversation-scoped caching, larger multi-domain set.
 
-## 13 · References
+## 15 · References
 1. Fu Bang, Di Feng. *GPTCache: An Open-Source Semantic Cache for LLM
    Applications.* NLP-OSS 2023, ACL, pp. 212–218. DOI 10.18653/v1/2023.nlposs-1.24
 2. Xutong Liu et al. *Semantic Caching for Low-Cost LLM Serving.*
