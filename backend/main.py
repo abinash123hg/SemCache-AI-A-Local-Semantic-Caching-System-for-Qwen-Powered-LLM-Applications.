@@ -4,7 +4,7 @@ import time
 
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from backend import cache, ollama
 
@@ -19,6 +19,11 @@ THINKING_WORDS = ["Mulling", "Musing", "Cogitating", "Pondering", "Percolating",
 class Question(BaseModel):
     question: str
     chat_id: int | None = None
+
+
+class Settings(BaseModel):
+    similarity: float = Field(ge=0.5, le=1.0)
+    hours: float = Field(gt=0, le=720)
 
 
 @app.get("/")
@@ -93,6 +98,22 @@ def chat_messages(chat_id: int):
 def delete_chat(chat_id: int):
     cache.delete_chat(chat_id)
     return {"message": "Chat deleted."}
+
+
+@app.get("/answers")
+def answers():
+    return cache.saved_answers()
+
+
+@app.get("/settings")
+def get_settings():
+    return {**cache.settings(), "chat_model": ollama.CHAT_MODEL, "embed_model": ollama.EMBED_MODEL}
+
+
+@app.post("/settings")
+def set_settings(body: Settings):
+    cache.change_settings(body.similarity, body.hours)
+    return {"message": "Saved."}
 
 
 @app.get("/stats")
