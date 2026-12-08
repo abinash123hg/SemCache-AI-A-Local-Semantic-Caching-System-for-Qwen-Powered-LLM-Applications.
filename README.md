@@ -38,6 +38,8 @@ These are simple rules, so some cases can still slip through.
 ## Run (Windows)
 
 1. Install Python 3.11+ and [Ollama](https://ollama.com/).
+   `start.bat` downloads the models: `qwen3.5:4b` (answers, about 3.5 GB) and
+   `nomic-embed-text` (embeddings, about 274 MB).
 2. Double-click `start.bat`.
 3. Open <http://127.0.0.1:8000>. Press Ctrl+C in the window to stop.
 
