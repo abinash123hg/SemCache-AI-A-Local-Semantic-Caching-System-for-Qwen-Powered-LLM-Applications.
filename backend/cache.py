@@ -129,7 +129,10 @@ class Cache:
                     total_ms REAL,
                     prompt_tokens INTEGER,
                     completion_tokens INTEGER,
-                    question TEXT
+                    question TEXT,
+                    answer TEXT,
+                    system_prompt TEXT,
+                    error TEXT
                 );
 
                 CREATE TABLE IF NOT EXISTS feedback (
@@ -161,6 +164,11 @@ class Cache:
         if "last_used_at" not in cols:
             with _write_lock, self._conn:
                 self._conn.execute("ALTER TABLE entries ADD COLUMN last_used_at REAL")
+        stat_cols = {r["name"] for r in self._conn.execute("PRAGMA table_info(stats)")}
+        for col in ("answer", "system_prompt", "error"):
+            if col not in stat_cols:
+                with _write_lock, self._conn:
+                    self._conn.execute(f"ALTER TABLE stats ADD COLUMN {col} TEXT")
 
     def _load_settings(self) -> None:
         rows = {r["key"]: r["value"] for r in self._conn.execute("SELECT key, value FROM settings")}
@@ -490,16 +498,69 @@ class Cache:
                        embedding_ms: float, retrieval_ms: float,
                        generation_ms: float, total_ms: float,
                        prompt_tokens: int | None, completion_tokens: int | None,
-                       question: str) -> None:
+                       question: str, answer: str = "", system_prompt: str = "",
+                       error: str | None = None) -> None:
         with _write_lock, self._conn:
             self._conn.execute(
                 "INSERT INTO stats (ts, namespace, hit, exact_hit, similarity, margin, "
                 "embedding_ms, retrieval_ms, generation_ms, total_ms, prompt_tokens, "
-                "completion_tokens, question) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "completion_tokens, question, answer, system_prompt, error) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (_now(), namespace, int(hit), int(exact_hit), similarity, margin,
                  embedding_ms, retrieval_ms, generation_ms, total_ms,
-                 prompt_tokens, completion_tokens, question),
+                 prompt_tokens, completion_tokens, question, answer, system_prompt, error),
             )
+
+    # ---------- observability ----------
+
+    def recent_logs(self, limit: int = 50) -> list[dict]:
+        """Newest calls first, including failed ones."""
+        return [dict(r) for r in self._conn.execute(
+            "SELECT ts, question, system_prompt, answer, error, hit, total_ms, "
+            "prompt_tokens, completion_tokens FROM stats ORDER BY id DESC LIMIT ?",
+            (limit,))]
+
+    def daily_usage(self, days: int = 7) -> list[dict]:
+        """One row per day, oldest first. A miss costs money, a hit saves it."""
+        rows = self._conn.execute(
+            "SELECT date(ts, 'unixepoch', 'localtime') AS day, COUNT(*) AS requests, "
+            "SUM(error IS NOT NULL) AS errors, "
+            "SUM(CASE WHEN hit = 0 THEN COALESCE(prompt_tokens, 0) ELSE 0 END) AS used_in, "
+            "SUM(CASE WHEN hit = 0 THEN COALESCE(completion_tokens, 0) ELSE 0 END) AS used_out, "
+            "SUM(CASE WHEN hit = 1 THEN COALESCE(prompt_tokens, 0) ELSE 0 END) AS saved_in, "
+            "SUM(CASE WHEN hit = 1 THEN COALESCE(completion_tokens, 0) ELSE 0 END) AS saved_out "
+            "FROM stats GROUP BY day ORDER BY day DESC LIMIT ?", (days,)).fetchall()
+        return [{
+            "day": r["day"],
+            "requests": r["requests"],
+            "errors": r["errors"],
+            "spend_usd": _price(r["used_in"], r["used_out"]),
+            "saved_usd": _price(r["saved_in"], r["saved_out"]),
+        } for r in reversed(rows)]
+
+    def alerts(self) -> list[str]:
+        """Plain-words warnings. An empty list means everything looks fine."""
+        out = []
+        last = self._conn.execute(
+            "SELECT error FROM stats ORDER BY id DESC LIMIT 20").fetchall()
+        if last:
+            rate = sum(r["error"] is not None for r in last) / len(last)
+            if rate > config.ALERT_ERROR_RATE:
+                out.append(f"Error rate is {rate:.0%} in the last {len(last)} calls.")
+
+        since = _now() - 24 * 3600
+        used = self._conn.execute(
+            "SELECT SUM(prompt_tokens) i, SUM(completion_tokens) o FROM stats "
+            "WHERE hit = 0 AND ts > ?", (since,)).fetchone()
+        spend = _price(used["i"], used["o"])
+        if spend > config.ALERT_DAILY_SPEND_USD:
+            out.append(f"High spend: ${spend:.2f} (hypothetical) in the last 24 hours.")
+
+        wrong = self._conn.execute(
+            "SELECT COUNT(*) c FROM feedback WHERE ts > ?", (since,)).fetchone()["c"]
+        if wrong >= config.ALERT_WRONG_REPORTS:
+            out.append(f"Quality drop: {wrong} wrong answers flagged in the last 24 hours.")
+        return out
 
     def analytics(self, namespace: str | None = None) -> dict:
         conds, args = [], []
@@ -510,7 +571,9 @@ class Cache:
 
         rows = [dict(r) for r in self._conn.execute(
             f"SELECT hit, exact_hit, similarity, margin, embedding_ms, retrieval_ms, "
-            f"generation_ms, total_ms, prompt_tokens, completion_tokens FROM stats{where}", args)]
+            f"generation_ms, total_ms, prompt_tokens, completion_tokens, error FROM stats{where}", args)]
+        errors = sum(r["error"] is not None for r in rows)
+        rows = [r for r in rows if r["error"] is None]  # failed calls are not misses
 
         n = len(rows)
         hits = sum(r["hit"] for r in rows)
@@ -542,6 +605,7 @@ class Cache:
 
         return {
             "requests": n,
+            "errors": errors,
             "hits": hits,
             "exact_hits": exact_hits,
             "semantic_hits": hits - exact_hits,
@@ -569,6 +633,11 @@ class Cache:
             [namespace] if namespace else [],
         ).fetchall()
         return _histogram([r["similarity"] for r in rows])
+
+
+def _price(prompt_tokens: int | None, completion_tokens: int | None) -> float:
+    return ((prompt_tokens or 0) / 1e6 * config.PRICE_PER_1M_INPUT_TOKENS
+            + (completion_tokens or 0) / 1e6 * config.PRICE_PER_1M_OUTPUT_TOKENS)
 
 
 def _mean(vals: list[float]) -> float | None:

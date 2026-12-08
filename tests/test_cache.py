@@ -282,5 +282,57 @@ class TestNamespaceSettings(CacheTestBase):
         self.assertEqual(rows[0]["namespace"], self.ns)
 
 
+class TestObservability(CacheTestBase):
+    def log(self, hit=False, error=None, tokens=(1_000_000, 1_000_000), answer="ans"):
+        self.db.record_request(self.ns, hit, False, None, None, 1, 1, 1, 3,
+                               tokens[0], tokens[1], "q", answer=answer,
+                               system_prompt="sys", error=error)
+
+    def test_log_keeps_prompt_response_and_error(self):
+        self.log(answer="Paris")
+        self.log(error="boom", answer="")
+        rows = self.db.recent_logs()
+        self.assertEqual(rows[0]["error"], "boom")
+        self.assertEqual(rows[1]["answer"], "Paris")
+        self.assertEqual(rows[1]["system_prompt"], "sys")
+
+    def test_errors_do_not_count_as_misses(self):
+        self.log(hit=True)
+        self.log(error="boom")
+        a = self.db.analytics()
+        self.assertEqual((a["requests"], a["misses"], a["errors"]), (1, 0, 1))
+
+    def test_daily_spend_counts_only_model_calls(self):
+        self.log()
+        self.log(hit=True)
+        day = self.db.daily_usage()[-1]
+        price = config.PRICE_PER_1M_INPUT_TOKENS + config.PRICE_PER_1M_OUTPUT_TOKENS
+        self.assertAlmostEqual(day["spend_usd"], price)
+        self.assertAlmostEqual(day["saved_usd"], price)
+        self.assertEqual(day["requests"], 2)
+
+    def test_no_alerts_when_healthy(self):
+        self.log(tokens=(10, 10))
+        self.assertEqual(self.db.alerts(), [])
+
+    def test_alerts_for_errors_spend_and_wrong_answers(self):
+        self.log(tokens=(0, 10_000_000))
+        self.log(error="boom")
+        for _ in range(config.ALERT_WRONG_REPORTS):
+            self.db.flag_wrong(None, "q", "bad")
+        text = " ".join(self.db.alerts())
+        self.assertIn("Error rate", text)
+        self.assertIn("spend", text)
+        self.assertIn("wrong", text)
+
+    def test_old_database_gets_new_columns(self):
+        with self.db._conn:
+            for col in ("answer", "system_prompt", "error"):
+                self.db._conn.execute(f"ALTER TABLE stats DROP COLUMN {col}")
+        self.db._migrate()
+        self.log()
+        self.assertEqual(len(self.db.recent_logs()), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

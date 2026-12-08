@@ -120,6 +120,8 @@ UI: <http://127.0.0.1:5500>  ·  API docs: <http://127.0.0.1:8000/docs>
 | `POST` | `/cache/import` | load entries from a previous export |
 | `POST` | `/cache/cleanup` | sweep expired entries now |
 | `POST` | `/feedback` | flag a wrong hit (bad entry is removed, counts as a miss) |
+| `GET` | `/logs` | recent calls with question, system prompt, response, error |
+| `GET` | `/usage` | daily hypothetical spend and savings, plus alerts |
 | `GET` | `/analytics` | hit rate, token/latency savings, similarity histogram |
 | `GET` | `/config` · `POST` | read/update global `tau`, `delta`, `ttl`; `POST` with a `namespace` sets a per-namespace override |
 | `GET` | `/config/namespaces` | list the per-namespace overrides that are set |

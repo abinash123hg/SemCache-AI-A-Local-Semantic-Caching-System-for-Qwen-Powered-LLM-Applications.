@@ -51,6 +51,11 @@ DEFAULT_SYSTEM_PROMPT = (
     "You are a helpful assistant. Answer the question clearly and concisely."
 )
 
+# Alert limits for the Analytics tab.
+ALERT_DAILY_SPEND_USD = 1.0   # hypothetical spend in one day
+ALERT_ERROR_RATE = 0.2        # share of failed calls in the last 20
+ALERT_WRONG_REPORTS = 3       # "flag as wrong" clicks in 24 hours
+
 # Hypothetical external-API prices for the savings estimate only.
 # These are NOT what we pay; Ollama runs locally for free.
 PRICE_PER_1M_INPUT_TOKENS = 0.10   # USD, hypothetical

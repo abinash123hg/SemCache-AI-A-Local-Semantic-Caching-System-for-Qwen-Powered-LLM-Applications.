@@ -158,21 +158,32 @@ def models_pull(payload: dict[str, Any] = {}) -> Any:
     return StreamingResponse(gen(), media_type="application/x-ndjson")
 
 
+def _log_error(req: ChatRequest, message: str) -> None:
+    """Save a failed call so it shows up in the logs and alerts."""
+    ns = cache_mod.namespace_of(config.CHAT_MODEL, config.EMBED_MODEL,
+                                req.system_prompt, req.temperature)
+    _cache.record_request(ns, False, False, None, None, 0, 0, 0, 0, None, None,
+                          req.question.strip(), system_prompt=req.system_prompt,
+                          error=message)
+
+
 @app.post("/chat")
 def chat(req: ChatRequest) -> dict:
+    try:
+        return _answer(req)
+    except ollama_client.OllamaError as e:
+        _log_error(req, str(e))
+        raise
+
+
+def _answer(req: ChatRequest) -> dict:
     """The main flow: normalize -> exact lookup -> embed -> semantic lookup ->
     on miss generate with Qwen and store. Every response carries the cache
     decision and timings so the UI and analytics can show what happened."""
-    if not ollama_client.is_running():
-        return JSONResponse(status_code=502, content={"error": {
-            "code": "ollama_unavailable",
-            "message": "Ollama is not running. Start it (the launcher does this automatically) and try again."}})
-
-    missing = ollama_client.missing_models()
-    if missing:
-        return JSONResponse(status_code=502, content={"error": {
-            "code": "models_missing",
-            "message": f"Missing Ollama models: {', '.join(missing)}. Pull them from the Settings tab."}})
+    guard = _ready_or_error()
+    if guard is not None:
+        _log_error(req, "Ollama is not running or a model is missing.")
+        return guard
 
     t_start = time.perf_counter()
     question = req.question.strip()
@@ -224,7 +235,8 @@ def chat(req: ChatRequest) -> dict:
                           result.similarity if result.similarity else None,
                           result.margin if result.margin else None,
                           embedding_ms, retrieval_ms, generation_ms, total_ms,
-                          prompt_tokens, completion_tokens, question)
+                          prompt_tokens, completion_tokens, question,
+                          answer=answer, system_prompt=req.system_prompt)
 
     return {
         "answer": answer,
@@ -283,7 +295,7 @@ def _lookup_phase(req: ChatRequest) -> dict:
         t0 = time.perf_counter()
         result = _cache.lookup(ns, normalized, np.array(vec))
         retrieval_ms = (time.perf_counter() - t0) * 1000
-    return {"t_start": t_start, "question": question, "normalized": normalized,
+    return {"t_start": t_start, "question": question, "system_prompt": req.system_prompt, "normalized": normalized,
             "ns": ns, "result": result, "retrieval_ms": retrieval_ms,
             "embedding_ms": embedding_ms}
 
@@ -303,7 +315,8 @@ def _chat_payload(phase: dict, answer: str, generation_ms: float,
                           result.similarity if result.similarity else None,
                           result.margin if result.margin else None,
                           phase["embedding_ms"], phase["retrieval_ms"], generation_ms, total_ms,
-                          prompt_tokens, completion_tokens, phase["question"])
+                          prompt_tokens, completion_tokens, phase["question"],
+                          answer=answer, system_prompt=phase["system_prompt"])
     return {
         "answer": answer,
         "hit": result.hit,
@@ -333,6 +346,7 @@ def chat_stream(req: ChatRequest) -> Any:
     `type` of meta / token / done / error."""
     guard = _ready_or_error()
     if guard is not None:
+        _log_error(req, "Ollama is not running or a model is missing.")
         return guard
 
     def sse(obj: dict) -> str:
@@ -378,6 +392,7 @@ def chat_stream(req: ChatRequest) -> Any:
             payload = _chat_payload(phase, answer, generation_ms, p_tok, c_tok)
             yield sse({"type": "done", "data": payload})
         except ollama_client.OllamaError as e:
+            _log_error(req, str(e))
             yield sse({"type": "error", "data": str(e)})
 
     return StreamingResponse(gen(), media_type="text/event-stream",
@@ -467,6 +482,16 @@ def update_config(req: ConfigUpdate) -> dict:
 @app.get("/analytics")
 def analytics() -> dict:
     return _cache.analytics()
+
+
+@app.get("/logs")
+def logs(limit: int = 50) -> dict:
+    return {"logs": _cache.recent_logs(max(1, min(limit, 500)))}
+
+
+@app.get("/usage")
+def usage() -> dict:
+    return {"days": _cache.daily_usage(), "alerts": _cache.alerts()}
 
 
 @app.post("/feedback")
