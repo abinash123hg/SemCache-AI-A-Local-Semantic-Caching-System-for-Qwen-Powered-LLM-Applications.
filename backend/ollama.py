@@ -18,9 +18,12 @@ def embed(text):
     return r.json()["embeddings"][0]
 
 
-def stream(question, history=()):
+def stream(question, history=(), images=()):
     """Gives the answer piece by piece as (text, tokens)."""
-    messages = list(history) + [{"role": "user", "content": question}]
+    message = {"role": "user", "content": question}
+    if images:
+        message["images"] = list(images)
+    messages = list(history) + [message]
     body = {"model": CHAT_MODEL, "messages": messages, "stream": True, "think": False}
     with httpx.stream("POST", URL + "/api/chat", json=body, timeout=120) as r:
         r.raise_for_status()

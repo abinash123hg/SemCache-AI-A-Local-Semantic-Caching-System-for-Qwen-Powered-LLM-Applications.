@@ -2,6 +2,31 @@ const get = (id) => document.getElementById(id);
 let chatId = null;   // null means a new chat that is not saved yet
 let busy = false;    // true while we wait for an answer
 let current = null;  // the request in flight, so it can be stopped
+let images = [];     // the image sent with the next question, as base64
+
+function clearImage() {
+  images = [];
+  get("file").value = "";
+  get("file-name").textContent = "";
+}
+
+get("plus").onclick = () => get("file").click();
+
+get("file").onchange = () => {
+  const file = get("file").files[0];
+  if (!file) return;
+  if (file.size > 5 * 1024 * 1024) {
+    alert("Please choose an image smaller than 5 MB.");
+    clearImage();
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    images = [reader.result.split(",")[1]];
+    get("file-name").textContent = "\ud83d\udcce " + file.name;
+  };
+  reader.readAsDataURL(file);
+};
 
 let words = ["Thinking"];
 fetch("/words")
@@ -101,6 +126,7 @@ async function loadRecents() {
 
 function newChat() {
   if (busy) return;
+  clearImage();
   chatId = null;
   get("title").textContent = "New chat";
   get("messages").innerHTML = "";
@@ -112,6 +138,7 @@ function newChat() {
 
 async function openChat(chat) {
   if (busy) return;
+  clearImage();
   const messages = await send("/chats/" + chat.id, "GET");
   chatId = chat.id;
   get("title").textContent = chat.title;
@@ -139,9 +166,10 @@ async function ask() {
     const response = await fetch("/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question: question, chat_id: chatId, request_id: current.id }),
+      body: JSON.stringify({ question: question, chat_id: chatId, request_id: current.id, images: images }),
       signal: current.controller.signal,
     });
+    clearImage();
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = "";

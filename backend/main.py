@@ -21,6 +21,7 @@ class Question(BaseModel):
     question: str
     chat_id: int | None = None
     request_id: str = ""
+    images: list[str] = []
 
 
 class Settings(BaseModel):
@@ -28,14 +29,15 @@ class Settings(BaseModel):
     hours: float = Field(gt=0, le=720)
 
 
+# no-store so an edit in the editor shows up on the next page refresh
 @app.get("/")
 def home():
-    return FileResponse("frontend/index.html")
+    return FileResponse("frontend/index.html", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/app.js")
 def script():
-    return FileResponse("frontend/app.js")
+    return FileResponse("frontend/app.js", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/words")
@@ -73,7 +75,8 @@ def reply(body):
         history = []
         if follow_up:
             history = [{"role": m["role"], "content": m["content"]} for m in old[-6:]]
-        use_cache = not follow_up and not cache.changes_with_time(question)
+        # an image makes every answer different, so it is never cached
+        use_cache = not follow_up and not body.images and not cache.changes_with_time(question)
         vector = ollama.embed(question) if use_cache else None
         found = cache.find(vector, question) if use_cache else None
         if found:
@@ -81,7 +84,7 @@ def reply(body):
             yield line({"piece": answer})
         else:
             answer, tokens = "", 0
-            for piece, count in ollama.stream(question, history):
+            for piece, count in ollama.stream(question, history, body.images):
                 if body.request_id in stopped:
                     stopped.discard(body.request_id)
                     return
