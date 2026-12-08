@@ -11,6 +11,11 @@ The page also shows a dashboard: calls, errors, time, cost and alerts.
 3. If the similarity is 0.90 or more, the saved answer is returned.
 4. Otherwise the model answers, and the answer is saved for one day.
 
+## Chat history
+
+Each chat is saved separately. Use **New chat** to start one, and open old ones
+from **Recents** in the sidebar.
+
 ## Limitations and fixes
 
 | Limitation | Fix in this project |
@@ -20,7 +25,7 @@ The page also shows a dashboard: calls, errors, time, cost and alerts.
 | A wrong saved answer | "Wrong answer" button removes it |
 | Search gets slower as the cache grows | ChromaDB indexed search, newest 5000 answers kept |
 | Opposite words ("ascending" / "descending") | a list of opposite pairs blocks the match |
-| Follow-up questions ("explain it") | last 3 chat turns are sent; not cached |
+| Follow-up questions ("explain it") | last 3 turns of that chat are sent; not cached |
 | Cost is not real | shown as an estimate next to the actual $0 bill |
 
 These are simple rules, so some cases can still slip through.
@@ -35,6 +40,7 @@ These are simple rules, so some cases can still slip through.
 
 | File | Work |
 |------|------|
+| `data/semcache.db` | chats, messages and call log |
 | `backend/main.py` | web server (FastAPI) |
 | `backend/cache.py` | ChromaDB cache, SQLite call log, dashboard numbers |
 | `backend/ollama.py` | talks to the models |
