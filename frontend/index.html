@@ -5,55 +5,75 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SemCache Monitor</title>
   <style>
-    body { font-family: Arial, sans-serif; background: #f4f6fb; color: #1f2937; margin: 0; padding: 16px; }
-    main { max-width: 720px; margin: auto; }
-    h1 { margin-bottom: 4px; }
-    .box { background: white; border-radius: 12px; padding: 16px; margin-top: 16px; box-shadow: 0 2px 8px #0001; }
-    .row { display: flex; gap: 8px; }
-    input { flex: 1; min-width: 0; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; }
-    button { padding: 10px 16px; border: 0; border-radius: 8px; background: #2563eb; color: white; cursor: pointer; }
-    button.light { background: #e5e7eb; color: #1f2937; }
-    #answer { white-space: pre-wrap; line-height: 1.5; }
-    #info { color: #6b7280; font-size: 13px; }
-    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-top: 16px; }
-    .cards div { background: white; border-radius: 12px; padding: 12px; font-size: 13px; color: #6b7280; }
-    .cards b { display: block; font-size: 22px; color: #1f2937; margin-top: 4px; }
-    #alerts { color: #b91c1c; margin-top: 16px; font-weight: bold; }
-    table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14px; }
-    td { border-top: 1px solid #e5e7eb; padding: 8px 4px; }
-    summary { cursor: pointer; }
+    * { box-sizing: border-box; }
+    body { margin: 0; display: flex; height: 100vh; font-family: Arial, sans-serif; background: #1a1a1a; color: #eee; }
+    button { font: inherit; color: inherit; background: none; border: 0; border-radius: 8px; padding: 10px; cursor: pointer; }
+    button:hover, .active { background: #3a3a3a; }
+    aside { width: 260px; flex-shrink: 0; background: #202020; border-right: 1px solid #333; padding: 12px; display: flex; flex-direction: column; }
+    aside h2 { margin: 4px 8px 16px; }
+    aside > button { text-align: left; }
+    .label { color: #999; font-size: 13px; margin: 20px 10px 8px; }
+    #recents { overflow-y: auto; }
+    .item { display: flex; border-radius: 8px; }
+    .item button:first-child { flex: 1; min-width: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    header { padding: 16px 24px; border-bottom: 1px solid #333; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .page { flex: 1; overflow-y: auto; padding: 24px; }
+    .column { max-width: 760px; margin: auto; }
+    .user { background: #303030; border-radius: 12px; padding: 12px 16px; width: fit-content; max-width: 80%; margin: 16px 0 16px auto; white-space: pre-wrap; }
+    .assistant { white-space: pre-wrap; line-height: 1.6; margin: 16px 0; }
+    .assistant button { display: block; font-size: 13px; color: #999; padding: 4px 8px; }
+    #info { color: #999; font-size: 13px; }
+    footer { padding: 16px 24px; }
+    footer .column { display: flex; gap: 8px; background: #303030; border-radius: 14px; padding: 8px; }
+    input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: inherit; font: inherit; padding: 8px; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 16px 0; }
+    .cards div { background: #262626; border-radius: 12px; padding: 12px; font-size: 13px; color: #999; }
+    .cards b { display: block; font-size: 22px; color: #eee; margin-top: 4px; }
+    #alerts { color: #ff7b72; }
+    [hidden] { display: none !important; }
+    @media (max-width: 600px) { aside { width: 140px; } .page, footer { padding: 12px; } }
   </style>
 </head>
 <body>
-<main>
-  <h1>SemCache Monitor</h1>
-  <p>Ask a question. Similar questions are answered from the cache.</p>
+  <aside>
+    <h2>SemCache</h2>
+    <button id="new">+ New chat</button>
+    <button id="open-dashboard">Dashboard</button>
+    <div class="label">Recents</div>
+    <div id="recents"></div>
+  </aside>
 
-  <div class="box">
-    <div class="row">
-      <input id="question" placeholder="Type your question...">
-      <button id="ask">Ask</button>
-    </div>
-    <p id="answer"></p>
-    <p id="info"></p>
-    <button id="wrong" class="light" hidden>Wrong answer</button>
-  </div>
+  <main>
+    <header id="title">New chat</header>
 
-  <div id="alerts"></div>
-  <div class="cards">
-    <div>Questions<b id="total">0</b></div>
-    <div>From cache<b id="hits">0</b></div>
-    <div>Errors<b id="errors">0</b></div>
-    <div>Average time<b id="time">0 s</b></div>
-    <div>Estimated cost today<b id="cost">$0</b></div>
-  </div>
+    <section id="chat" class="page">
+      <div class="column">
+        <div id="messages"></div>
+        <p id="info"></p>
+      </div>
+    </section>
+    <footer id="input-bar">
+      <div class="column">
+        <input id="question" placeholder="Type your question...">
+        <button id="ask">Ask</button>
+      </div>
+    </footer>
 
-  <details class="box">
-    <summary>Recent questions</summary>
-    <table><tbody id="calls"></tbody></table>
-    <button id="clear" class="light">Clear cache</button>
-  </details>
-</main>
+    <section id="dashboard" class="page" hidden>
+      <div class="column">
+        <div id="alerts"></div>
+        <div class="cards">
+          <div>Questions<b id="total">0</b></div>
+          <div>From cache<b id="hits">0</b></div>
+          <div>Errors<b id="errors">0</b></div>
+          <div>Average time<b id="time">0 s</b></div>
+          <div>Estimated cost today<b id="cost">$0</b></div>
+        </div>
+        <button id="clear">Clear cache</button>
+      </div>
+    </section>
+  </main>
 <script src="/app.js"></script>
 </body>
 </html>

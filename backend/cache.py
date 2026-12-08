@@ -1,4 +1,4 @@
-"""Saved answers are kept in ChromaDB (a vector database), the call log in SQLite."""
+"""Saved answers are kept in ChromaDB (a vector database), the call log and chats in SQLite."""
 
 import os
 import re
@@ -30,7 +30,38 @@ def connect():
     db.execute("CREATE TABLE IF NOT EXISTS calls "
                "(time REAL, question TEXT, answer TEXT, error TEXT, hit INTEGER, "
                "ms REAL, tokens INTEGER)")
+    db.execute("CREATE TABLE IF NOT EXISTS chats (id INTEGER PRIMARY KEY, title TEXT)")
+    db.execute("CREATE TABLE IF NOT EXISTS messages "
+               "(chat_id INTEGER, role TEXT, content TEXT, saved_question TEXT)")
     return db
+
+
+def new_chat(first_question):
+    """Create a chat, named after its first question. Returns its id."""
+    db = connect()
+    with db:
+        chat_id = db.execute("INSERT INTO chats (title) VALUES (?)",
+                             (first_question[:40],)).lastrowid
+    db.close()
+    return chat_id
+
+
+def chats():
+    return run("SELECT id, title FROM chats ORDER BY id DESC")
+
+
+def add_message(chat_id, role, content, saved_question=""):
+    run("INSERT INTO messages VALUES (?, ?, ?, ?)", (chat_id, role, content, saved_question))
+
+
+def messages(chat_id):
+    return run("SELECT role, content, saved_question FROM messages "
+               "WHERE chat_id = ? ORDER BY rowid", (chat_id,))
+
+
+def delete_chat(chat_id):
+    run("DELETE FROM messages WHERE chat_id = ?", (chat_id,))
+    run("DELETE FROM chats WHERE id = ?", (chat_id,))
 
 
 def run(sql, values=()):

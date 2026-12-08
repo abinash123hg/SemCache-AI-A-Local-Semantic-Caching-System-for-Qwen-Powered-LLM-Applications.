@@ -18,7 +18,7 @@ THINKING_WORDS = ["Mulling", "Musing", "Cogitating", "Pondering", "Percolating",
 
 class Question(BaseModel):
     question: str
-    history: list[dict] = []
+    chat_id: int | None = None
 
 
 @app.get("/")
@@ -42,11 +42,16 @@ def chat(body: Question):
     if not question:
         return {"error": "Please type a question."}
 
+    chat_id = body.chat_id
+    old_messages = cache.messages(chat_id) if chat_id else []
+
     start = time.time()
     try:
         # A follow-up needs the earlier chat, so its answer is never cached.
-        follow_up = bool(body.history) and cache.is_follow_up(question)
-        history = body.history[-6:] if follow_up else []
+        follow_up = bool(old_messages) and cache.is_follow_up(question)
+        history = []
+        if follow_up:
+            history = [{"role": m["role"], "content": m["content"]} for m in old_messages[-6:]]
         use_cache = not follow_up and not cache.changes_with_time(question)
         vector = ollama.embed(question) if use_cache else None
         found = cache.find(vector, question) if use_cache else None
@@ -62,8 +67,32 @@ def chat(body: Question):
 
     ms = round((time.time() - start) * 1000)
     cache.log(question, answer, hit=bool(found), ms=ms, tokens=tokens)
-    saved_question = found["question"] if found else question
-    return {"answer": answer, "hit": bool(found), "ms": ms, "saved_question": saved_question}
+    saved_question = ""
+    if use_cache:
+        saved_question = found["question"] if found else question
+
+    if not old_messages:
+        chat_id = cache.new_chat(question)
+    cache.add_message(chat_id, "user", question)
+    cache.add_message(chat_id, "assistant", answer, saved_question)
+    return {"answer": answer, "hit": bool(found), "ms": ms,
+            "saved_question": saved_question, "chat_id": chat_id}
+
+
+@app.get("/chats")
+def chats():
+    return cache.chats()
+
+
+@app.get("/chats/{chat_id}")
+def chat_messages(chat_id: int):
+    return cache.messages(chat_id)
+
+
+@app.delete("/chats/{chat_id}")
+def delete_chat(chat_id: int):
+    cache.delete_chat(chat_id)
+    return {"message": "Chat deleted."}
 
 
 @app.get("/stats")

@@ -75,6 +75,21 @@ class CacheTest(unittest.TestCase):
         self.assertTrue(cache.is_follow_up("why?"))
         self.assertFalse(cache.is_follow_up("What is a linked list in C?"))
 
+    def test_each_chat_has_its_own_history(self):
+        first = cache.new_chat("What is a stack?")
+        second = cache.new_chat("What is a queue?")
+        cache.add_message(first, "user", "What is a stack?")
+        cache.add_message(second, "user", "What is a queue?")
+        self.assertEqual([m["content"] for m in cache.messages(first)], ["What is a stack?"])
+        self.assertEqual([c["title"] for c in cache.chats()],
+                         ["What is a queue?", "What is a stack?"])
+
+    def test_delete_chat(self):
+        chat = cache.new_chat("q")
+        cache.add_message(chat, "user", "q")
+        cache.delete_chat(chat)
+        self.assertEqual((cache.chats(), cache.messages(chat)), ([], []))
+
 
 if __name__ == "__main__":
     unittest.main()
