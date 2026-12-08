@@ -11,6 +11,11 @@ from backend import cache, ollama
 app = FastAPI(title="SemCache AI")
 
 
+# Shown on the page while the answer is being prepared.
+THINKING_WORDS = ["Mulling", "Musing", "Cogitating", "Pondering", "Percolating",
+                  "Brewing", "Noodling", "Ruminating", "Contemplating", "Deliberating"]
+
+
 class Question(BaseModel):
     question: str
     history: list[dict] = []
@@ -24,6 +29,11 @@ def home():
 @app.get("/app.js")
 def script():
     return FileResponse("frontend/app.js")
+
+
+@app.get("/words")
+def words():
+    return THINKING_WORDS
 
 
 @app.post("/chat")
