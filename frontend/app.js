@@ -326,13 +326,43 @@ importFile.addEventListener("change", async () => {
 
 // ---------- analytics ----------
 
+// Alerts, daily cost bars and the call log.
+async function loadUsage() {
+  const alerts = document.getElementById("alerts");
+  const usage = document.getElementById("usage-table");
+  const log = document.getElementById("log-table");
+  try {
+    const [u, l] = await Promise.all([api("/usage"), api("/logs")]);
+    alerts.innerHTML = "";
+    usage.innerHTML = "";
+    log.innerHTML = "";
+    for (const a of u.alerts) alerts.append(el("p", { class: "bad" }, "Alert: " + a));
+
+    const max = Math.max(...u.days.map((d) => d.spend_usd), 0);
+    const table = tableFrom(["day", "calls", "errors", "spend", "saved", "spend chart"],
+      u.days.map((d) => [d.day, d.requests, d.errors,
+        "$" + d.spend_usd.toFixed(6), "$" + d.saved_usd.toFixed(6),
+        "|".repeat(max ? Math.round((d.spend_usd / max) * 30) : 0)]));
+    usage.append(table);
+
+    log.append(tableFrom(["time", "question", "response / error", "cache", "latency", "tokens"],
+      l.logs.map((r) => [new Date(r.ts * 1000).toLocaleString(), r.question,
+        r.error ? "ERROR: " + r.error : (r.answer || "").slice(0, 200),
+        r.error ? "-" : (r.hit ? "hit" : "miss"), fmtMs(r.total_ms),
+        `${r.prompt_tokens ?? 0}+${r.completion_tokens ?? 0}`])));
+  } catch (err) {
+    alerts.textContent = backendDownMessage(err);
+  }
+}
+
 async function loadAnalytics() {
+  loadUsage();
   const cards = document.getElementById("analytics-cards");
   const note = document.getElementById("savings-note");
   cards.innerHTML = "";
   try {
     const d = await api("/analytics");
-    if (!d.requests) {
+    if (!d.requests && !d.errors) {
       cards.append(el("div", { class: "empty-state" }, "No requests recorded yet. Use the Chat tab first."));
       note.textContent = "";
       drawHistogram([]);
@@ -340,6 +370,7 @@ async function loadAnalytics() {
     }
     const items = [
       ["Requests", d.requests],
+      ["Errors", d.errors],
       ["Hit rate", fmtPct(d.hit_rate)],
       ["Miss rate", fmtPct(d.miss_rate)],
       ["Exact hits", d.exact_hits],
