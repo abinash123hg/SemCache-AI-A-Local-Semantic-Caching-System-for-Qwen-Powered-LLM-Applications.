@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="340" font-family="Segoe UI, Arial" font-size="12">
+<text x="60" y="24" font-size="15" font-weight="600">Semantic cache by pair kind</text>
+<line x1="60" y1="300.0" x2="660" y2="300.0" stroke="#e3e6ea"/>
+<text x="52" y="304.0" text-anchor="end" fill="#7a8290">0%</text>
+<line x1="60" y1="240.0" x2="660" y2="240.0" stroke="#e3e6ea"/>
+<text x="52" y="244.0" text-anchor="end" fill="#7a8290">25%</text>
+<line x1="60" y1="180.0" x2="660" y2="180.0" stroke="#e3e6ea"/>
+<text x="52" y="184.0" text-anchor="end" fill="#7a8290">50%</text>
+<line x1="60" y1="120.0" x2="660" y2="120.0" stroke="#e3e6ea"/>
+<text x="52" y="124.0" text-anchor="end" fill="#7a8290">75%</text>
+<line x1="60" y1="60.0" x2="660" y2="60.0" stroke="#e3e6ea"/>
+<text x="52" y="64.0" text-anchor="end" fill="#7a8290">100%</text>
+<text x="120.0" y="326" text-anchor="middle" fill="#333">Repeat</text>
+<rect x="90.0" y="60.0" width="54.0" height="240.0" fill="#2563eb" rx="3"/>
+<text x="117.0" y="54.0" text-anchor="middle" fill="#333">100%</text>
+<text x="240.0" y="326" text-anchor="middle" fill="#333">Paraphrase</text>
+<rect x="210.0" y="204.0" width="54.0" height="96.0" fill="#2563eb" rx="3"/>
+<text x="237.0" y="198.0" text-anchor="middle" fill="#333">40%</text>
+<text x="360.0" y="326" text-anchor="middle" fill="#333">Numbers</text>
+<rect x="330.0" y="300.0" width="54.0" height="0.0" fill="#2563eb" rx="3"/>
+<text x="357.0" y="294.0" text-anchor="middle" fill="#333">0%</text>
+<text x="480.0" y="326" text-anchor="middle" fill="#333">Opposite</text>
+<rect x="450.0" y="300.0" width="54.0" height="0.0" fill="#2563eb" rx="3"/>
+<text x="477.0" y="294.0" text-anchor="middle" fill="#333">0%</text>
+<text x="600.0" y="326" text-anchor="middle" fill="#333">Topic</text>
+<rect x="570.0" y="300.0" width="54.0" height="0.0" fill="#2563eb" rx="3"/>
+<text x="597.0" y="294.0" text-anchor="middle" fill="#333">0%</text>
+<rect x="72" y="300" width="12" height="12" fill="#2563eb" rx="2"/>
+<text x="90" y="310" fill="#333">Hit rate</text>
+</svg>

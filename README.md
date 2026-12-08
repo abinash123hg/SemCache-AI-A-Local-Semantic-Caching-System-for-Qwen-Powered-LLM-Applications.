@@ -21,6 +21,13 @@ from **Recents** in the sidebar.
 Analytics, Cache Explorer, Benchmark (cache time vs model time) and Settings.
 The button at the bottom of the sidebar switches between day and dark mode.
 
+## Accuracy evaluation
+
+102 question pairs check the cache: precision, recall and false hits for no cache,
+exact cache and semantic cache, plus a study of Hinglish questions.
+Run `python -m backend.evaluate`, then read [docs/EVALUATION.md](docs/EVALUATION.md)
+for the report, the architecture diagram and the graphs.
+
 ## Limitations and fixes
 
 | Limitation | Fix in this project |
@@ -51,6 +58,8 @@ These are simple rules, so some cases can still slip through.
 | `backend/main.py` | web server (FastAPI) |
 | `backend/cache.py` | ChromaDB cache, SQLite call log, dashboard numbers |
 | `backend/ollama.py` | talks to the models |
+| `backend/evaluate.py` | accuracy benchmark (102 pairs) and graphs |
+| `docs/EVALUATION.md` | evaluation report, architecture diagram, results |
 | `frontend/` | web page |
 | `tests/test_cache.py` | tests: `python -m unittest tests.test_cache` |
 

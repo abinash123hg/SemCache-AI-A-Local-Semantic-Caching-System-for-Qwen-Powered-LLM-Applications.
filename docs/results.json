@@ -1,0 +1,394 @@
+{
+  "pairs": 102,
+  "prompt_version": "082fd6db",
+  "modes": {
+    "no cache": {
+      "positives": 72,
+      "negatives": 30,
+      "tp": 0,
+      "fn": 72,
+      "fp": 0,
+      "tn": 30,
+      "precision": 1.0,
+      "recall": 0.0,
+      "false_hit_rate": 0.0,
+      "model_calls": 102
+    },
+    "exact cache": {
+      "positives": 72,
+      "negatives": 30,
+      "tp": 12,
+      "fn": 60,
+      "fp": 0,
+      "tn": 30,
+      "precision": 1.0,
+      "recall": 0.167,
+      "false_hit_rate": 0.0,
+      "model_calls": 90
+    },
+    "semantic cache": {
+      "positives": 72,
+      "negatives": 30,
+      "tp": 36,
+      "fn": 36,
+      "fp": 0,
+      "tn": 30,
+      "precision": 1.0,
+      "recall": 0.5,
+      "false_hit_rate": 0.0,
+      "model_calls": 66
+    }
+  },
+  "semantic_by_language": {
+    "en": {
+      "positives": 34,
+      "negatives": 26,
+      "tp": 27,
+      "fn": 7,
+      "fp": 0,
+      "tn": 26,
+      "precision": 1.0,
+      "recall": 0.794,
+      "false_hit_rate": 0.0,
+      "model_calls": 33
+    },
+    "hi": {
+      "positives": 28,
+      "negatives": 4,
+      "tp": 9,
+      "fn": 19,
+      "fp": 0,
+      "tn": 4,
+      "precision": 1.0,
+      "recall": 0.321,
+      "false_hit_rate": 0.0,
+      "model_calls": 23
+    },
+    "mix": {
+      "positives": 10,
+      "negatives": 0,
+      "tp": 0,
+      "fn": 10,
+      "fp": 0,
+      "tn": 0,
+      "precision": 1.0,
+      "recall": 0.0,
+      "false_hit_rate": 0.0,
+      "model_calls": 10
+    }
+  },
+  "semantic_by_kind": {
+    "repeat": {
+      "positives": 12,
+      "negatives": 0,
+      "tp": 12,
+      "fn": 0,
+      "fp": 0,
+      "tn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "false_hit_rate": 0.0,
+      "model_calls": 0
+    },
+    "paraphrase": {
+      "positives": 60,
+      "negatives": 0,
+      "tp": 24,
+      "fn": 36,
+      "fp": 0,
+      "tn": 0,
+      "precision": 1.0,
+      "recall": 0.4,
+      "false_hit_rate": 0.0,
+      "model_calls": 36
+    },
+    "numbers": {
+      "positives": 0,
+      "negatives": 12,
+      "tp": 0,
+      "fn": 0,
+      "fp": 0,
+      "tn": 12,
+      "precision": 1.0,
+      "recall": 0.0,
+      "false_hit_rate": 0.0,
+      "model_calls": 12
+    },
+    "opposite": {
+      "positives": 0,
+      "negatives": 8,
+      "tp": 0,
+      "fn": 0,
+      "fp": 0,
+      "tn": 8,
+      "precision": 1.0,
+      "recall": 0.0,
+      "false_hit_rate": 0.0,
+      "model_calls": 8
+    },
+    "topic": {
+      "positives": 0,
+      "negatives": 10,
+      "tp": 0,
+      "fn": 0,
+      "fp": 0,
+      "tn": 10,
+      "precision": 1.0,
+      "recall": 0.0,
+      "false_hit_rate": 0.0,
+      "model_calls": 10
+    }
+  },
+  "threshold_sweep": {
+    "0.75": {
+      "all": {
+        "positives": 72,
+        "negatives": 44,
+        "tp": 57,
+        "fn": 15,
+        "fp": 24,
+        "tn": 20,
+        "precision": 0.704,
+        "recall": 0.792,
+        "false_hit_rate": 0.545,
+        "model_calls": 35
+      },
+      "en": {
+        "positives": 34,
+        "negatives": 26,
+        "tp": 34,
+        "fn": 0,
+        "fp": 8,
+        "tn": 18,
+        "precision": 0.81,
+        "recall": 1.0,
+        "false_hit_rate": 0.308,
+        "model_calls": 18
+      },
+      "hi": {
+        "positives": 28,
+        "negatives": 9,
+        "tp": 23,
+        "fn": 5,
+        "fp": 7,
+        "tn": 2,
+        "precision": 0.767,
+        "recall": 0.821,
+        "false_hit_rate": 0.778,
+        "model_calls": 7
+      },
+      "mix": {
+        "positives": 10,
+        "negatives": 9,
+        "tp": 0,
+        "fn": 10,
+        "fp": 9,
+        "tn": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "false_hit_rate": 1.0,
+        "model_calls": 10
+      }
+    },
+    "0.8": {
+      "all": {
+        "positives": 72,
+        "negatives": 41,
+        "tp": 53,
+        "fn": 19,
+        "fp": 20,
+        "tn": 21,
+        "precision": 0.726,
+        "recall": 0.736,
+        "false_hit_rate": 0.488,
+        "model_calls": 40
+      },
+      "en": {
+        "positives": 34,
+        "negatives": 26,
+        "tp": 34,
+        "fn": 0,
+        "fp": 7,
+        "tn": 19,
+        "precision": 0.829,
+        "recall": 1.0,
+        "false_hit_rate": 0.269,
+        "model_calls": 19
+      },
+      "hi": {
+        "positives": 28,
+        "negatives": 9,
+        "tp": 19,
+        "fn": 9,
+        "fp": 7,
+        "tn": 2,
+        "precision": 0.731,
+        "recall": 0.679,
+        "false_hit_rate": 0.778,
+        "model_calls": 11
+      },
+      "mix": {
+        "positives": 10,
+        "negatives": 6,
+        "tp": 0,
+        "fn": 10,
+        "fp": 6,
+        "tn": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "false_hit_rate": 1.0,
+        "model_calls": 10
+      }
+    },
+    "0.85": {
+      "all": {
+        "positives": 72,
+        "negatives": 34,
+        "tp": 49,
+        "fn": 23,
+        "fp": 8,
+        "tn": 26,
+        "precision": 0.86,
+        "recall": 0.681,
+        "false_hit_rate": 0.235,
+        "model_calls": 49
+      },
+      "en": {
+        "positives": 34,
+        "negatives": 26,
+        "tp": 34,
+        "fn": 0,
+        "fp": 2,
+        "tn": 24,
+        "precision": 0.944,
+        "recall": 1.0,
+        "false_hit_rate": 0.077,
+        "model_calls": 24
+      },
+      "hi": {
+        "positives": 28,
+        "negatives": 6,
+        "tp": 15,
+        "fn": 13,
+        "fp": 4,
+        "tn": 2,
+        "precision": 0.789,
+        "recall": 0.536,
+        "false_hit_rate": 0.667,
+        "model_calls": 15
+      },
+      "mix": {
+        "positives": 10,
+        "negatives": 2,
+        "tp": 0,
+        "fn": 10,
+        "fp": 2,
+        "tn": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "false_hit_rate": 1.0,
+        "model_calls": 10
+      }
+    },
+    "0.9": {
+      "all": {
+        "positives": 72,
+        "negatives": 30,
+        "tp": 36,
+        "fn": 36,
+        "fp": 0,
+        "tn": 30,
+        "precision": 1.0,
+        "recall": 0.5,
+        "false_hit_rate": 0.0,
+        "model_calls": 66
+      },
+      "en": {
+        "positives": 34,
+        "negatives": 26,
+        "tp": 27,
+        "fn": 7,
+        "fp": 0,
+        "tn": 26,
+        "precision": 1.0,
+        "recall": 0.794,
+        "false_hit_rate": 0.0,
+        "model_calls": 33
+      },
+      "hi": {
+        "positives": 28,
+        "negatives": 4,
+        "tp": 9,
+        "fn": 19,
+        "fp": 0,
+        "tn": 4,
+        "precision": 1.0,
+        "recall": 0.321,
+        "false_hit_rate": 0.0,
+        "model_calls": 23
+      },
+      "mix": {
+        "positives": 10,
+        "negatives": 0,
+        "tp": 0,
+        "fn": 10,
+        "fp": 0,
+        "tn": 0,
+        "precision": 1.0,
+        "recall": 0.0,
+        "false_hit_rate": 0.0,
+        "model_calls": 10
+      }
+    },
+    "0.95": {
+      "all": {
+        "positives": 72,
+        "negatives": 30,
+        "tp": 25,
+        "fn": 47,
+        "fp": 0,
+        "tn": 30,
+        "precision": 1.0,
+        "recall": 0.347,
+        "false_hit_rate": 0.0,
+        "model_calls": 77
+      },
+      "en": {
+        "positives": 34,
+        "negatives": 26,
+        "tp": 20,
+        "fn": 14,
+        "fp": 0,
+        "tn": 26,
+        "precision": 1.0,
+        "recall": 0.588,
+        "false_hit_rate": 0.0,
+        "model_calls": 40
+      },
+      "hi": {
+        "positives": 28,
+        "negatives": 4,
+        "tp": 5,
+        "fn": 23,
+        "fp": 0,
+        "tn": 4,
+        "precision": 1.0,
+        "recall": 0.179,
+        "false_hit_rate": 0.0,
+        "model_calls": 27
+      },
+      "mix": {
+        "positives": 10,
+        "negatives": 0,
+        "tp": 0,
+        "fn": 10,
+        "fp": 0,
+        "tn": 0,
+        "precision": 1.0,
+        "recall": 0.0,
+        "false_hit_rate": 0.0,
+        "model_calls": 10
+      }
+    }
+  }
+}
