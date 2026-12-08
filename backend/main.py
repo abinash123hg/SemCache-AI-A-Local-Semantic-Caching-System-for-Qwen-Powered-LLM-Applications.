@@ -41,6 +41,13 @@ def script():
     return FileResponse("frontend/app.js", headers={"Cache-Control": "no-store"})
 
 
+# Changes when a frontend file is saved, so the open page can refresh itself.
+@app.get("/version")
+def version():
+    stamps = [str(os.path.getmtime("frontend/" + name)) for name in ("index.html", "app.js")]
+    return {"version": "-".join(stamps)}
+
+
 @app.get("/words")
 def words():
     return THINKING_WORDS

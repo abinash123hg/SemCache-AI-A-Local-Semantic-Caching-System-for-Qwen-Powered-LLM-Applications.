@@ -71,6 +71,22 @@ async function send(url, method, body) {
   return response.json();
 }
 
+// Live change: when index.html or app.js is saved in the editor, the page refreshes itself.
+let pageVersion = "";
+async function checkVersion() {
+  try {
+    const data = await send("/version", "GET");
+    if (!pageVersion) {
+      pageVersion = data.version;
+    } else if (data.version !== pageVersion && !busy && !get("question").value.trim()) {
+      location.reload();
+    }
+  } catch (error) {
+    // server is restarting, try again on the next tick
+  }
+}
+setInterval(checkVersion, 2000);
+
 function showPage(name) {
   get("chat").hidden = get("input-bar").hidden = name !== "chat";
   get("analysis").hidden = name !== "analysis";
