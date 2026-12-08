@@ -3,7 +3,7 @@
 import httpx
 
 URL = "http://127.0.0.1:11434"
-CHAT_MODEL = "qwen2.5:3b"
+CHAT_MODEL = "qwen3.5:4b"
 EMBED_MODEL = "nomic-embed-text"
 
 
@@ -20,7 +20,8 @@ def generate(question, history=()):
     """Ask the chat model. Returns (answer, tokens used)."""
     messages = list(history) + [{"role": "user", "content": question}]
     r = httpx.post(URL + "/api/chat",
-                   json={"model": CHAT_MODEL, "messages": messages, "stream": False},
+                   json={"model": CHAT_MODEL, "messages": messages, "stream": False,
+                         "think": False},  # skip the thinking step: faster
                    timeout=120)
     r.raise_for_status()
     data = r.json()
