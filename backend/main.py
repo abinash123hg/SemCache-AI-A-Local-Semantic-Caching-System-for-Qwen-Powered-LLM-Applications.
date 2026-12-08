@@ -1,9 +1,10 @@
 """The web server. Run: python -m uvicorn backend.main:app --port 8000"""
 
+import json
 import time
 
 from fastapi import FastAPI
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from backend import cache, ollama
@@ -19,6 +20,7 @@ THINKING_WORDS = ["Mulling", "Musing", "Cogitating", "Pondering", "Percolating",
 class Question(BaseModel):
     question: str
     chat_id: int | None = None
+    request_id: str = ""
 
 
 class Settings(BaseModel):
@@ -41,47 +43,74 @@ def words():
     return THINKING_WORDS
 
 
-@app.post("/chat")
-def chat(body: Question):
+stopped = set()
+
+
+class Stop(BaseModel):
+    request_id: str
+
+
+@app.post("/stop")
+def stop(body: Stop):
+    stopped.add(body.request_id)
+    return {"message": "Stopping."}
+
+
+def line(data):
+    return json.dumps(data) + "\n"
+
+
+def reply(body):
     question = body.question.strip()
     if not question:
-        return {"error": "Please type a question."}
-
+        yield line({"error": "Please type a question."})
+        return
     chat_id = body.chat_id
-    old_messages = cache.messages(chat_id) if chat_id else []
-
+    old = cache.messages(chat_id) if chat_id else []
     start = time.time()
     try:
-        # A follow-up needs the earlier chat, so its answer is never cached.
-        follow_up = bool(old_messages) and cache.is_follow_up(question)
+        follow_up = bool(old) and cache.is_follow_up(question)
         history = []
         if follow_up:
-            history = [{"role": m["role"], "content": m["content"]} for m in old_messages[-6:]]
+            history = [{"role": m["role"], "content": m["content"]} for m in old[-6:]]
         use_cache = not follow_up and not cache.changes_with_time(question)
         vector = ollama.embed(question) if use_cache else None
         found = cache.find(vector, question) if use_cache else None
         if found:
             answer, tokens = found["answer"], found["tokens"]
+            yield line({"piece": answer})
         else:
-            answer, tokens = ollama.generate(question, history)
+            answer, tokens = "", 0
+            for piece, count in ollama.stream(question, history):
+                if body.request_id in stopped:
+                    stopped.discard(body.request_id)
+                    return
+                answer += piece
+                tokens += count
+                yield line({"piece": piece})
             if use_cache:
                 cache.save(question, vector, answer, tokens)
     except Exception as error:
         cache.log(question, error=str(error))
-        return {"error": "Could not get an answer. Is Ollama running?"}
+        yield line({"error": "Could not get an answer. Is Ollama running?"})
+        return
 
     ms = round((time.time() - start) * 1000)
     cache.log(question, answer, hit=bool(found), ms=ms, tokens=tokens)
     saved_question = ""
     if use_cache:
         saved_question = found["question"] if found else question
-
-    if not old_messages:
+    if not old:
         chat_id = cache.new_chat(question)
     cache.add_message(chat_id, "user", question)
     cache.add_message(chat_id, "assistant", answer, saved_question)
-    return {"answer": answer, "hit": bool(found), "ms": ms,
-            "saved_question": saved_question, "chat_id": chat_id}
+    yield line({"done": True, "hit": bool(found), "ms": ms,
+                "saved_question": saved_question, "chat_id": chat_id})
+
+
+@app.post("/chat")
+def chat(body: Question):
+    return StreamingResponse(reply(body), media_type="application/x-ndjson")
 
 
 @app.get("/chats")

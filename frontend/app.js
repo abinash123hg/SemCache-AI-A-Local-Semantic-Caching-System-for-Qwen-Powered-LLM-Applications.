@@ -1,6 +1,7 @@
 const get = (id) => document.getElementById(id);
 let chatId = null;   // null means a new chat that is not saved yet
 let busy = false;    // true while we wait for an answer
+let current = null;  // the request in flight, so it can be stopped
 
 let words = ["Thinking"];
 fetch("/words")
@@ -13,6 +14,27 @@ function showThinking(box) {
   const next = () => (box.textContent = words[i++ % words.length] + "...");
   next();
   return setInterval(next, 1000);
+}
+
+// Text between ``` marks is shown as a code box with a Copy button.
+function render(box, text) {
+  box.innerHTML = "";
+  text.split("```").forEach((part, i) => {
+    if (i % 2 === 0) {
+      box.append(part);
+      return;
+    }
+    const code = part.replace(/^[^\n]*\n/, "");
+    const pre = document.createElement("pre");
+    pre.textContent = code;
+    const copy = document.createElement("button");
+    copy.textContent = "Copy";
+    copy.onclick = () => {
+      navigator.clipboard.writeText(code);
+      copy.textContent = "Copied";
+    };
+    box.append(copy, pre);
+  });
 }
 
 async function send(url, method, body) {
@@ -32,7 +54,7 @@ function showPage(name) {
 function addMessage(role, text, savedQuestion) {
   const box = document.createElement("div");
   box.className = role;
-  box.textContent = text;
+  render(box, text);
   if (savedQuestion) addWrongButton(box, savedQuestion);
   get("messages").append(box);
   box.scrollIntoView();
@@ -104,28 +126,62 @@ async function ask() {
   const question = get("question").value.trim();
   if (!question || busy) return;
   busy = true;
+  current = { id: String(Date.now()), controller: new AbortController() };
+  get("ask").textContent = "■ Stop";
   get("question").value = "";
   get("info").textContent = "";
   addMessage("user", question);
   const box = addMessage("assistant", "");
   const timer = showThinking(box);
+  let answer = "";
 
   try {
-    const data = await send("/chat", "POST", { question: question, chat_id: chatId });
-    clearInterval(timer);
-    box.textContent = data.error || data.answer;
-    if (!data.error) {
-      if (chatId === null) get("title").textContent = question.slice(0, 40);
-      chatId = data.chat_id;
-      if (data.saved_question) addWrongButton(box, data.saved_question);
-      get("info").textContent =
-        (data.hit ? "From cache" : "From model") + " in " + (data.ms / 1000).toFixed(1) + " s";
+    const response = await fetch("/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question: question, chat_id: chatId, request_id: current.id }),
+      signal: current.controller.signal,
+    });
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop();
+      for (const text of lines) {
+        const data = JSON.parse(text);
+        if (data.error) {
+          clearInterval(timer);
+          box.textContent = data.error;
+        } else if (data.piece) {
+          clearInterval(timer);
+          answer += data.piece;
+          render(box, answer);
+          box.scrollIntoView({ block: "end" });
+        } else if (data.done) {
+          if (chatId === null) get("title").textContent = question.slice(0, 40);
+          chatId = data.chat_id;
+          const badge = document.createElement("small");
+          badge.className = "badge";
+          badge.textContent =
+            (data.hit ? "⚡ From cache" : "From model") + " · " + (data.ms / 1000).toFixed(1) + " s";
+          box.append(document.createElement("br"), badge);
+          if (data.saved_question) addWrongButton(box, data.saved_question);
+        }
+      }
     }
   } catch (error) {
-    box.textContent = "Cannot reach the server. Is it running?";
+    clearInterval(timer);
+    if (error.name === "AbortError") render(box, answer + "\n(Stopped)");
+    else box.textContent = "Cannot reach the server. Is it running?";
   } finally {
     clearInterval(timer);
     busy = false;
+    current = null;
+    get("ask").textContent = "Ask";
     loadRecents();
   }
 }
@@ -226,7 +282,15 @@ setTheme(localStorage.getItem("theme") === "day");
 
 get("new").onclick = newChat;
 get("open-analysis").onclick = openAnalysis;
-get("ask").onclick = ask;
+function stopAnswer() {
+  fetch("/stop", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ request_id: current.id }),
+  });
+  current.controller.abort();
+}
+get("ask").onclick = () => (busy ? stopAnswer() : ask());
 get("question").onkeydown = (event) => {
   if (event.key === "Enter") ask();
 };

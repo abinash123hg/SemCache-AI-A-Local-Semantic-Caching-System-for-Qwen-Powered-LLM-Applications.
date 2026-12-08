@@ -1,5 +1,7 @@
 """Talks to Ollama, which runs the AI models on your own computer."""
 
+import json
+
 import httpx
 
 URL = "http://127.0.0.1:11434"
@@ -16,14 +18,15 @@ def embed(text):
     return r.json()["embeddings"][0]
 
 
-def generate(question, history=()):
-    """Ask the chat model. Returns (answer, tokens used)."""
+def stream(question, history=()):
+    """Gives the answer piece by piece as (text, tokens)."""
     messages = list(history) + [{"role": "user", "content": question}]
-    r = httpx.post(URL + "/api/chat",
-                   json={"model": CHAT_MODEL, "messages": messages, "stream": False,
-                         "think": False},  # skip the thinking step: faster
-                   timeout=120)
-    r.raise_for_status()
-    data = r.json()
-    tokens = data.get("prompt_eval_count", 0) + data.get("eval_count", 0)
-    return data["message"]["content"], tokens
+    body = {"model": CHAT_MODEL, "messages": messages, "stream": True, "think": False}
+    with httpx.stream("POST", URL + "/api/chat", json=body, timeout=120) as r:
+        r.raise_for_status()
+        for line in r.iter_lines():
+            data = json.loads(line)
+            tokens = 0
+            if data.get("done"):
+                tokens = data.get("prompt_eval_count", 0) + data.get("eval_count", 0)
+            yield data.get("message", {}).get("content", ""), tokens
