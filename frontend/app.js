@@ -2,9 +2,22 @@ const get = (id) => document.getElementById(id);
 let savedQuestion = "";
 let chatHistory = [];  // remembered until the page is reloaded
 
+let words = ["Thinking"];
+fetch("/words")
+  .then((response) => response.json())
+  .then((list) => (words = list));
+
+// Show a new word every second until the answer arrives.
+function showThinking() {
+  let i = Math.floor(Math.random() * words.length);
+  const next = () => (get("answer").textContent = words[i++ % words.length] + "...");
+  next();
+  return setInterval(next, 1000);
+}
+
 async function ask() {
   const question = get("question").value;
-  get("answer").textContent = "Thinking...";
+  const timer = showThinking();
   get("info").textContent = "";
   get("wrong").hidden = true;
 
@@ -14,6 +27,7 @@ async function ask() {
     body: JSON.stringify({ question: question, history: chatHistory }),
   });
   const data = await response.json();
+  clearInterval(timer);
 
   get("answer").textContent = data.error || data.answer;
   if (!data.error) {
