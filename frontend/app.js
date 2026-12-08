@@ -17,7 +17,7 @@ async function ask() {
 
   get("answer").textContent = data.error || data.answer;
   if (!data.error) {
-    get("info").textContent = (data.hit ? "From cache" : "From model") + ", " + data.ms + " ms";
+    get("info").textContent = (data.hit ? "From cache" : "From model") + " in " + (data.ms / 1000).toFixed(1) + " s";
     chatHistory.push({ role: "user", content: question });
     chatHistory.push({ role: "assistant", content: data.answer });
     chatHistory = chatHistory.slice(-6);
@@ -32,18 +32,18 @@ async function loadStats() {
   const s = await response.json();
 
   get("alerts").textContent = s.alerts.join(" ");
-  get("summary").textContent =
-    `Calls: ${s.total} | Hits: ${s.hits} | Misses: ${s.misses} | Errors: ${s.errors} | ` +
-    `Average: ${s.average_ms} ms | Estimated API cost today: $${s.spend_today.toFixed(6)} | ` +
-    `Estimated saving: $${s.saved_total.toFixed(6)} | Actual bill (local Ollama): $0`;
+  get("total").textContent = s.total;
+  get("hits").textContent = s.hits;
+  get("errors").textContent = s.errors;
+  get("time").textContent = (s.average_ms / 1000).toFixed(1) + " s";
+  get("cost").textContent = "$" + Number(s.spend_today.toFixed(4));
 
   get("calls").innerHTML = "";
-  for (const call of s.recent) {
+  for (const call of s.recent.slice(0, 5)) {
     const row = get("calls").insertRow();
-    const cache = call.error ? "-" : call.hit ? "hit" : "miss";
-    for (const value of [call.question, call.error || call.answer, cache, call.ms]) {
-      row.insertCell().textContent = value;
-    }
+    const result = call.error ? "Error" : call.hit ? "From cache" : "From model";
+    row.insertCell().textContent = call.question;
+    row.insertCell().textContent = result;
   }
 }
 
