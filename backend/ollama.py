@@ -8,6 +8,15 @@ URL = "http://127.0.0.1:11434"
 CHAT_MODEL = "qwen3.5:4b"
 EMBED_MODEL = "nomic-embed-text"
 
+# How the model should answer.
+RULES = (
+    "Answer in 1 to 3 short sentences. Give the answer first. "
+    "Use plain text only: no LaTeX, no $ signs, no headings, no bold. "
+    "Write maths like 17 x 24 = 408. Put code inside ``` marks. "
+    "Explain in detail only if the user asks. "
+    "Do not add extra facts. If you are not sure, say you are not sure."
+)
+
 
 def embed(text):
     """Turn text into a list of numbers (an embedding)."""
@@ -23,9 +32,14 @@ def stream(question, history=(), images=()):
     message = {"role": "user", "content": question}
     if images:
         message["images"] = list(images)
-    messages = list(history) + [message]
-    body = {"model": CHAT_MODEL, "messages": messages, "stream": True, "think": False}
-    with httpx.stream("POST", URL + "/api/chat", json=body, timeout=120) as r:
+    body = {
+        "model": CHAT_MODEL,
+        "messages": [{"role": "system", "content": RULES}] + list(history) + [message],
+        "stream": True,
+        "think": False,
+        "options": {"temperature": 0.2},
+    }
+    with httpx.stream("POST", URL + "/api/chat", json=body, timeout=600) as r:
         r.raise_for_status()
         for line in r.iter_lines():
             data = json.loads(line)
