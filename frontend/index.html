@@ -3,34 +3,57 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SemCache AI</title>
+  <title>SemCache Monitor</title>
   <style>
-    body { font-family: Arial, sans-serif; max-width: 800px; margin: auto; padding: 16px; }
-    input { width: 70%; padding: 8px; }
-    button { padding: 8px 14px; }
-    table { border-collapse: collapse; width: 100%; }
-    td, th { border: 1px solid #ccc; padding: 6px; text-align: left; }
-    #alerts { color: red; }
+    body { font-family: Arial, sans-serif; background: #f4f6fb; color: #1f2937; margin: 0; padding: 16px; }
+    main { max-width: 720px; margin: auto; }
+    h1 { margin-bottom: 4px; }
+    .box { background: white; border-radius: 12px; padding: 16px; margin-top: 16px; box-shadow: 0 2px 8px #0001; }
+    .row { display: flex; gap: 8px; }
+    input { flex: 1; min-width: 0; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; }
+    button { padding: 10px 16px; border: 0; border-radius: 8px; background: #2563eb; color: white; cursor: pointer; }
+    button.light { background: #e5e7eb; color: #1f2937; }
+    #answer { white-space: pre-wrap; line-height: 1.5; }
+    #info { color: #6b7280; font-size: 13px; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-top: 16px; }
+    .cards div { background: white; border-radius: 12px; padding: 12px; font-size: 13px; color: #6b7280; }
+    .cards b { display: block; font-size: 22px; color: #1f2937; margin-top: 4px; }
+    #alerts { color: #b91c1c; margin-top: 16px; font-weight: bold; }
+    table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14px; }
+    td { border-top: 1px solid #e5e7eb; padding: 8px 4px; }
+    summary { cursor: pointer; }
   </style>
 </head>
 <body>
-  <h1>SemCache AI</h1>
+<main>
+  <h1>SemCache Monitor</h1>
+  <p>Ask a question. Similar questions are answered from the cache.</p>
 
-  <input id="question" placeholder="Type a question...">
-  <button id="ask">Ask</button>
-  <p id="answer"></p>
-  <p id="info"></p>
-  <button id="wrong" hidden>Wrong answer</button>
+  <div class="box">
+    <div class="row">
+      <input id="question" placeholder="Type your question...">
+      <button id="ask">Ask</button>
+    </div>
+    <p id="answer"></p>
+    <p id="info"></p>
+    <button id="wrong" class="light" hidden>Wrong answer</button>
+  </div>
 
-  <h2>Dashboard</h2>
   <div id="alerts"></div>
-  <p id="summary"></p>
-  <table>
-    <thead><tr><th>Question</th><th>Answer / Error</th><th>Cache</th><th>Time (ms)</th></tr></thead>
-    <tbody id="calls"></tbody>
-  </table>
-  <p><button id="clear">Clear cache</button></p>
+  <div class="cards">
+    <div>Questions<b id="total">0</b></div>
+    <div>From cache<b id="hits">0</b></div>
+    <div>Errors<b id="errors">0</b></div>
+    <div>Average time<b id="time">0 s</b></div>
+    <div>Estimated cost today<b id="cost">$0</b></div>
+  </div>
 
-  <script src="/app.js"></script>
+  <details class="box">
+    <summary>Recent questions</summary>
+    <table><tbody id="calls"></tbody></table>
+    <button id="clear" class="light">Clear cache</button>
+  </details>
+</main>
+<script src="/app.js"></script>
 </body>
 </html>
