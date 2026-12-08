@@ -16,12 +16,13 @@ def embed(text):
     return r.json()["embeddings"][0]
 
 
-def generate(question):
+def generate(question, history=()):
     """Ask the chat model. Returns (answer, tokens used)."""
-    r = httpx.post(URL + "/api/generate",
-                   json={"model": CHAT_MODEL, "prompt": question, "stream": False},
+    messages = list(history) + [{"role": "user", "content": question}]
+    r = httpx.post(URL + "/api/chat",
+                   json={"model": CHAT_MODEL, "messages": messages, "stream": False},
                    timeout=120)
     r.raise_for_status()
     data = r.json()
     tokens = data.get("prompt_eval_count", 0) + data.get("eval_count", 0)
-    return data["response"], tokens
+    return data["message"]["content"], tokens

@@ -1,5 +1,6 @@
 const get = (id) => document.getElementById(id);
 let savedQuestion = "";
+let chatHistory = [];  // remembered until the page is reloaded
 
 async function ask() {
   const question = get("question").value;
@@ -10,13 +11,16 @@ async function ask() {
   const response = await fetch("/chat", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ question: question }),
+    body: JSON.stringify({ question: question, history: chatHistory }),
   });
   const data = await response.json();
 
   get("answer").textContent = data.error || data.answer;
   if (!data.error) {
     get("info").textContent = (data.hit ? "From cache" : "From model") + ", " + data.ms + " ms";
+    chatHistory.push({ role: "user", content: question });
+    chatHistory.push({ role: "assistant", content: data.answer });
+    chatHistory = chatHistory.slice(-6);
     savedQuestion = data.saved_question;
     get("wrong").hidden = false;
   }
@@ -30,8 +34,8 @@ async function loadStats() {
   get("alerts").textContent = s.alerts.join(" ");
   get("summary").textContent =
     `Calls: ${s.total} | Hits: ${s.hits} | Misses: ${s.misses} | Errors: ${s.errors} | ` +
-    `Average: ${s.average_ms} ms | Spend today: $${s.spend_today.toFixed(6)} | ` +
-    `Saved: $${s.saved_total.toFixed(6)}`;
+    `Average: ${s.average_ms} ms | Estimated API cost today: $${s.spend_today.toFixed(6)} | ` +
+    `Estimated saving: $${s.saved_total.toFixed(6)} | Actual bill (local Ollama): $0`;
 
   get("calls").innerHTML = "";
   for (const call of s.recent) {

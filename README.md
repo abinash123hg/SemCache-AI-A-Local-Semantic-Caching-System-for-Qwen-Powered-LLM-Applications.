@@ -19,6 +19,9 @@ The page also shows a dashboard: calls, errors, time, cost and alerts.
 | Answers that change with time | words like "today" or "latest" skip the cache |
 | A wrong saved answer | "Wrong answer" button removes it |
 | Search gets slower as the cache grows | only the newest 500 answers are kept |
+| Opposite words ("ascending" / "descending") | a list of opposite pairs blocks the match |
+| Follow-up questions ("explain it") | last 3 chat turns are sent; not cached |
+| Cost is not real | shown as an estimate next to the actual $0 bill |
 
 These are simple rules, so some cases can still slip through.
 

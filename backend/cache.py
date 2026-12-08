@@ -14,6 +14,11 @@ PRICE_PER_1M_TOKENS = 0.20     # imaginary price in USD, Ollama itself is free
 SPEND_LIMIT_USD = 1.0          # alert if one day costs more than this
 MAX_ANSWERS = 500              # more saved answers would make searching slow
 TIME_WORDS = {"today", "now", "latest", "current", "tomorrow", "yesterday", "weather"}
+OPPOSITES = [("ascending", "descending"), ("increase", "decrease"), ("max", "min"),
+             ("maximum", "minimum"), ("start", "stop"), ("enable", "disable"),
+             ("add", "remove"), ("open", "close"), ("advantages", "disadvantages")]
+FOLLOW_UP_WORDS = {"it", "its", "this", "that", "these", "those", "they", "them",
+                   "he", "she", "above", "previous", "more", "again"}
 
 
 def connect():
@@ -55,12 +60,33 @@ def changes_with_time(question):
     return any(word in TIME_WORDS for word in words)
 
 
+def words_in(text):
+    return set(re.findall(r"[a-z]+", text.lower()))
+
+
+def are_opposite(first, second):
+    """True if one question says "ascending" and the other "descending"."""
+    a, b = words_in(first), words_in(second)
+    for x, y in OPPOSITES:
+        if (x in a and y in b) or (y in a and x in b):
+            return True
+    return False
+
+
+def is_follow_up(question):
+    """True if the question only makes sense together with the earlier chat."""
+    words = words_in(question)
+    return len(question.split()) <= 2 or bool(words & FOLLOW_UP_WORDS)
+
+
 def find(vector, question=""):
     """Return the most similar saved answer, or None."""
     best, best_score = None, MIN_SIMILARITY
     for row in run("SELECT * FROM answers WHERE created > ?", (time.time() - EXPIRY_SECONDS,)):
         if question and numbers(question) != numbers(row["question"]):
             continue  # "5 + 5" and "5 + 6" look alike but are different
+        if are_opposite(question, row["question"]):
+            continue
         score = similarity(vector, json.loads(row["vector"]))
         if score >= best_score:
             best, best_score = row, score

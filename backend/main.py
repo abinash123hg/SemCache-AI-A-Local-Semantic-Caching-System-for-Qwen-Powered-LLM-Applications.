@@ -13,6 +13,7 @@ app = FastAPI(title="SemCache AI")
 
 class Question(BaseModel):
     question: str
+    history: list[dict] = []
 
 
 @app.get("/")
@@ -33,13 +34,16 @@ def chat(body: Question):
 
     start = time.time()
     try:
-        use_cache = not cache.changes_with_time(question)
+        # A follow-up needs the earlier chat, so its answer is never cached.
+        follow_up = bool(body.history) and cache.is_follow_up(question)
+        history = body.history[-6:] if follow_up else []
+        use_cache = not follow_up and not cache.changes_with_time(question)
         vector = ollama.embed(question) if use_cache else None
         found = cache.find(vector, question) if use_cache else None
         if found:
             answer, tokens = found["answer"], found["tokens"]
         else:
-            answer, tokens = ollama.generate(question)
+            answer, tokens = ollama.generate(question, history)
             if use_cache:
                 cache.save(question, vector, answer, tokens)
     except Exception as error:

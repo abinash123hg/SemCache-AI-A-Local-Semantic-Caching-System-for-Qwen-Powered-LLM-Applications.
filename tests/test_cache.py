@@ -62,6 +62,16 @@ class CacheTest(unittest.TestCase):
         self.assertIsNone(cache.find([1, 0, 0]))
         self.assertIsNotNone(cache.find([0, 0, 1]))
 
+    def test_opposite_words_are_not_reused(self):
+        cache.save("sort a list in ascending order", [1, 0], "sorted()", 10)
+        self.assertIsNone(cache.find([1, 0], "sort a list in descending order"))
+        self.assertIsNotNone(cache.find([1, 0], "how to sort a list ascending"))
+
+    def test_follow_up_questions_are_detected(self):
+        self.assertTrue(cache.is_follow_up("explain it with an example"))
+        self.assertTrue(cache.is_follow_up("why?"))
+        self.assertFalse(cache.is_follow_up("What is a linked list in C?"))
+
 
 if __name__ == "__main__":
     unittest.main()
