@@ -9,7 +9,7 @@ from backend import cache
 
 class CacheTest(unittest.TestCase):
     def setUp(self):
-        self.folder = tempfile.TemporaryDirectory()
+        self.folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         cache.DB_PATH = os.path.join(self.folder.name, "test.db")
 
     def tearDown(self):
@@ -25,7 +25,10 @@ class CacheTest(unittest.TestCase):
 
     def test_old_answer_is_not_used(self):
         cache.save("q", [1, 0], "a", 10)
-        cache.run("UPDATE answers SET created = 0")
+        collection = cache.answers()
+        saved = collection.get(include=["metadatas"])
+        old = dict(saved["metadatas"][0], created=0)
+        collection.update(ids=saved["ids"], metadatas=[old])
         self.assertIsNone(cache.find([1, 0]))
 
     def test_clear(self):

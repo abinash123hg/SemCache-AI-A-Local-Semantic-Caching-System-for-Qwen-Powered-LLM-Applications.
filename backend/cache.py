@@ -1,18 +1,20 @@
-"""Saved answers and the call log, both kept in SQLite."""
+"""Saved answers are kept in ChromaDB (a vector database), the call log in SQLite."""
 
-import json
-import math
 import os
 import re
 import sqlite3
 import time
+import uuid
+
+import chromadb
+from chromadb.config import Settings
 
 DB_PATH = "data/semcache.db"
 MIN_SIMILARITY = 0.90          # how close two questions must be to reuse an answer
 EXPIRY_SECONDS = 24 * 3600     # saved answers are used for one day
 PRICE_PER_1M_TOKENS = 0.20     # imaginary price in USD, Ollama itself is free
 SPEND_LIMIT_USD = 1.0          # alert if one day costs more than this
-MAX_ANSWERS = 500              # more saved answers would make searching slow
+MAX_ANSWERS = 5000             # oldest answers are removed after this
 TIME_WORDS = {"today", "now", "latest", "current", "tomorrow", "yesterday", "weather"}
 OPPOSITES = [("ascending", "descending"), ("increase", "decrease"), ("max", "min"),
              ("maximum", "minimum"), ("start", "stop"), ("enable", "disable"),
@@ -25,8 +27,6 @@ def connect():
     os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
     db = sqlite3.connect(DB_PATH)
     db.row_factory = sqlite3.Row
-    db.execute("CREATE TABLE IF NOT EXISTS answers "
-               "(question TEXT, vector TEXT, answer TEXT, tokens INTEGER, created REAL)")
     db.execute("CREATE TABLE IF NOT EXISTS calls "
                "(time REAL, question TEXT, answer TEXT, error TEXT, hit INTEGER, "
                "ms REAL, tokens INTEGER)")
@@ -42,12 +42,14 @@ def run(sql, values=()):
     return rows
 
 
-def similarity(a, b):
-    """Cosine similarity: 1.0 means the two vectors point the same way."""
-    dot = sum(x * y for x, y in zip(a, b))
-    size_a = math.sqrt(sum(x * x for x in a))
-    size_b = math.sqrt(sum(y * y for y in b))
-    return dot / (size_a * size_b)
+def answers():
+    """The ChromaDB collection that holds the saved answers."""
+    folder = os.path.join(os.path.dirname(DB_PATH), "chroma")
+    client = chromadb.PersistentClient(path=folder,
+                                       settings=Settings(anonymized_telemetry=False))
+    # "cosine" means distance = 1 - cosine similarity
+    return client.get_or_create_collection("answers", metadata={"hnsw:space": "cosine"},
+                                           embedding_function=None)
 
 
 def numbers(text):
@@ -81,32 +83,43 @@ def is_follow_up(question):
 
 def find(vector, question=""):
     """Return the most similar saved answer, or None."""
-    best, best_score = None, MIN_SIMILARITY
-    for row in run("SELECT * FROM answers WHERE created > ?", (time.time() - EXPIRY_SECONDS,)):
-        if question and numbers(question) != numbers(row["question"]):
+    result = answers().query(query_embeddings=[vector], n_results=5,
+                             where={"created": {"$gt": time.time() - EXPIRY_SECONDS}})
+    # results come nearest first
+    for data, distance in zip(result["metadatas"][0], result["distances"][0]):
+        if 1 - distance < MIN_SIMILARITY:
+            break
+        if question and numbers(question) != numbers(data["question"]):
             continue  # "5 + 5" and "5 + 6" look alike but are different
-        if are_opposite(question, row["question"]):
+        if are_opposite(question, data["question"]):
             continue
-        score = similarity(vector, json.loads(row["vector"]))
-        if score >= best_score:
-            best, best_score = row, score
-    return best
+        return data
+    return None
 
 
 def save(question, vector, answer, tokens):
-    run("INSERT INTO answers VALUES (?, ?, ?, ?, ?)",
-        (question, json.dumps(vector), answer, tokens, time.time()))
+    collection = answers()
+    collection.add(ids=[str(uuid.uuid4())], embeddings=[vector],
+                   metadatas=[{"question": question, "answer": answer,
+                               "tokens": tokens, "created": time.time()}])
     # keep only the newest answers
-    run("DELETE FROM answers WHERE rowid NOT IN "
-        "(SELECT rowid FROM answers ORDER BY rowid DESC LIMIT ?)", (MAX_ANSWERS,))
+    if collection.count() > MAX_ANSWERS:
+        saved = collection.get(include=["metadatas"])
+        oldest_first = sorted(zip(saved["ids"], saved["metadatas"]),
+                              key=lambda item: item[1]["created"])
+        extra = len(oldest_first) - MAX_ANSWERS
+        collection.delete(ids=[item[0] for item in oldest_first[:extra]])
 
 
 def remove(question):
-    run("DELETE FROM answers WHERE question = ?", (question,))
+    answers().delete(where={"question": question})
 
 
 def clear():
-    run("DELETE FROM answers")
+    collection = answers()
+    ids = collection.get()["ids"]
+    if ids:
+        collection.delete(ids=ids)
 
 
 def log(question, answer="", error=None, hit=False, ms=0, tokens=0):
