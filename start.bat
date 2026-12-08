@@ -1,12 +1,21 @@
 @echo off
 cd /d "%~dp0"
-rem lets this window find Ollama even if it is not on PATH
 set "PATH=%PATH%;%LOCALAPPDATA%\Programs\Ollama"
+
 if not exist venv python -m venv venv
-call venv\Scripts\activate.bat
-pip install -r requirements.txt
+venv\Scripts\python.exe -m pip install -r requirements.txt
 ollama pull qwen3.5:4b
 ollama pull nomic-embed-text
+
+start "SemCache Backend" cmd /k venv\Scripts\python.exe -m uvicorn backend.main:app --port 8000
+
+:wait
+timeout /t 2 >nul
+curl -s -o nul http://127.0.0.1:8000/stats
+if errorlevel 1 goto wait
+
 start http://127.0.0.1:8000
-python -m uvicorn backend.main:app --port 8000
+
+set "DBB=%ProgramFiles%\DB Browser for SQLite\DB Browser for SQLite.exe"
+if exist "%DBB%" (start "" "%DBB%" "%~dp0data\semcache.db") else echo DB Browser for SQLite not found
 pause

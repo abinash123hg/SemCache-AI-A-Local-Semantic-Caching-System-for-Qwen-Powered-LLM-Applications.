@@ -1,0 +1,31 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "SemCache: live start (start.bat)",
+      "detail": "Same as double-clicking start.bat: installs deps, pulls models, starts the backend, waits for /stats, opens the browser and DB Browser.",
+      "type": "process",
+      "command": "${workspaceFolder}\\start.bat",
+      "options": { "cwd": "${workspaceFolder}" },
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "SemCache: backend only (uvicorn)",
+      "type": "process",
+      "command": "${workspaceFolder}\\venv\\Scripts\\python.exe",
+      "args": ["-m", "uvicorn", "backend.main:app", "--port", "8000"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "isBackground": true,
+      "presentation": { "reveal": "always", "panel": "dedicated" },
+      "problemMatcher": {
+        "pattern": { "regexp": "^$" },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "Waiting for application startup",
+          "endsPattern": "Application startup complete"
+        }
+      }
+    }
+  ]
+}
