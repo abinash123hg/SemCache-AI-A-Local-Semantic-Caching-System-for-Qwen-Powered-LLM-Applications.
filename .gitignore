@@ -11,6 +11,7 @@ __pycache__/
 
 # Local runtime data
 data/semcache.db
+data/chroma/
 data/semcache.db-journal
 data/semcache.db-wal
 data/semcache.db-shm

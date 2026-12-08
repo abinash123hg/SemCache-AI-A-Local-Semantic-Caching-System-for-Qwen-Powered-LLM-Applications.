@@ -7,7 +7,7 @@ The page also shows a dashboard: calls, errors, time, cost and alerts.
 ## How it works
 
 1. The question is turned into a list of numbers (embedding).
-2. It is compared with saved questions using cosine similarity.
+2. ChromaDB (a vector database) finds the closest saved questions by cosine similarity.
 3. If the similarity is 0.90 or more, the saved answer is returned.
 4. Otherwise the model answers, and the answer is saved for one day.
 
@@ -18,7 +18,7 @@ The page also shows a dashboard: calls, errors, time, cost and alerts.
 | Similar questions with different numbers | numbers must match |
 | Answers that change with time | words like "today" or "latest" skip the cache |
 | A wrong saved answer | "Wrong answer" button removes it |
-| Search gets slower as the cache grows | only the newest 500 answers are kept |
+| Search gets slower as the cache grows | ChromaDB indexed search, newest 5000 answers kept |
 | Opposite words ("ascending" / "descending") | a list of opposite pairs blocks the match |
 | Follow-up questions ("explain it") | last 3 chat turns are sent; not cached |
 | Cost is not real | shown as an estimate next to the actual $0 bill |
@@ -36,7 +36,7 @@ These are simple rules, so some cases can still slip through.
 | File | Work |
 |------|------|
 | `backend/main.py` | web server (FastAPI) |
-| `backend/cache.py` | database, similarity, dashboard numbers |
+| `backend/cache.py` | ChromaDB cache, SQLite call log, dashboard numbers |
 | `backend/ollama.py` | talks to the models |
 | `frontend/` | web page |
 | `tests/test_cache.py` | tests: `python -m unittest tests.test_cache` |
