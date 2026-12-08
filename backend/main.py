@@ -33,25 +33,34 @@ def chat(body: Question):
 
     start = time.time()
     try:
-        vector = ollama.embed(question)
-        found = cache.find(vector)
+        use_cache = not cache.changes_with_time(question)
+        vector = ollama.embed(question) if use_cache else None
+        found = cache.find(vector, question) if use_cache else None
         if found:
             answer, tokens = found["answer"], found["tokens"]
         else:
             answer, tokens = ollama.generate(question)
-            cache.save(question, vector, answer, tokens)
+            if use_cache:
+                cache.save(question, vector, answer, tokens)
     except Exception as error:
         cache.log(question, error=str(error))
         return {"error": "Could not get an answer. Is Ollama running?"}
 
     ms = round((time.time() - start) * 1000)
     cache.log(question, answer, hit=bool(found), ms=ms, tokens=tokens)
-    return {"answer": answer, "hit": bool(found), "ms": ms}
+    saved_question = found["question"] if found else question
+    return {"answer": answer, "hit": bool(found), "ms": ms, "saved_question": saved_question}
 
 
 @app.get("/stats")
 def stats():
     return cache.stats()
+
+
+@app.post("/wrong")
+def wrong(body: Question):
+    cache.remove(body.question)
+    return {"message": "Removed from cache."}
 
 
 @app.post("/clear")

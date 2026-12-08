@@ -11,6 +11,17 @@ The page also shows a dashboard: calls, errors, time, cost and alerts.
 3. If the similarity is 0.90 or more, the saved answer is returned.
 4. Otherwise the model answers, and the answer is saved for one day.
 
+## Limitations and fixes
+
+| Limitation | Fix in this project |
+|------------|---------------------|
+| Similar questions with different numbers | numbers must match |
+| Answers that change with time | words like "today" or "latest" skip the cache |
+| A wrong saved answer | "Wrong answer" button removes it |
+| Search gets slower as the cache grows | only the newest 500 answers are kept |
+
+These are simple rules, so some cases can still slip through.
+
 ## Run (Windows)
 
 1. Install Python 3.11+ and [Ollama](https://ollama.com/).

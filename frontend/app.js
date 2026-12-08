@@ -1,9 +1,11 @@
 const get = (id) => document.getElementById(id);
+let savedQuestion = "";
 
 async function ask() {
   const question = get("question").value;
   get("answer").textContent = "Thinking...";
   get("info").textContent = "";
+  get("wrong").hidden = true;
 
   const response = await fetch("/chat", {
     method: "POST",
@@ -15,6 +17,8 @@ async function ask() {
   get("answer").textContent = data.error || data.answer;
   if (!data.error) {
     get("info").textContent = (data.hit ? "From cache" : "From model") + ", " + data.ms + " ms";
+    savedQuestion = data.saved_question;
+    get("wrong").hidden = false;
   }
   loadStats();
 }
@@ -40,6 +44,15 @@ async function loadStats() {
 }
 
 get("ask").onclick = ask;
+get("wrong").onclick = async () => {
+  await fetch("/wrong", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question: savedQuestion }),
+  });
+  get("wrong").hidden = true;
+  get("info").textContent = "Removed. Ask again for a new answer.";
+};
 get("question").onkeydown = (event) => {
   if (event.key === "Enter") ask();
 };

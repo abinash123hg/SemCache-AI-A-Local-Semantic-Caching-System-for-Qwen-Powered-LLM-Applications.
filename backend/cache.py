@@ -3,6 +3,7 @@
 import json
 import math
 import os
+import re
 import sqlite3
 import time
 
@@ -11,6 +12,8 @@ MIN_SIMILARITY = 0.90          # how close two questions must be to reuse an ans
 EXPIRY_SECONDS = 24 * 3600     # saved answers are used for one day
 PRICE_PER_1M_TOKENS = 0.20     # imaginary price in USD, Ollama itself is free
 SPEND_LIMIT_USD = 1.0          # alert if one day costs more than this
+MAX_ANSWERS = 500              # more saved answers would make searching slow
+TIME_WORDS = {"today", "now", "latest", "current", "tomorrow", "yesterday", "weather"}
 
 
 def connect():
@@ -42,10 +45,22 @@ def similarity(a, b):
     return dot / (size_a * size_b)
 
 
-def find(vector):
+def numbers(text):
+    return re.findall(r"\d+", text)
+
+
+def changes_with_time(question):
+    """True if the answer can be different later, so it must not be cached."""
+    words = re.findall(r"[a-z]+", question.lower())
+    return any(word in TIME_WORDS for word in words)
+
+
+def find(vector, question=""):
     """Return the most similar saved answer, or None."""
     best, best_score = None, MIN_SIMILARITY
     for row in run("SELECT * FROM answers WHERE created > ?", (time.time() - EXPIRY_SECONDS,)):
+        if question and numbers(question) != numbers(row["question"]):
+            continue  # "5 + 5" and "5 + 6" look alike but are different
         score = similarity(vector, json.loads(row["vector"]))
         if score >= best_score:
             best, best_score = row, score
@@ -55,6 +70,13 @@ def find(vector):
 def save(question, vector, answer, tokens):
     run("INSERT INTO answers VALUES (?, ?, ?, ?, ?)",
         (question, json.dumps(vector), answer, tokens, time.time()))
+    # keep only the newest answers
+    run("DELETE FROM answers WHERE rowid NOT IN "
+        "(SELECT rowid FROM answers ORDER BY rowid DESC LIMIT ?)", (MAX_ANSWERS,))
+
+
+def remove(question):
+    run("DELETE FROM answers WHERE question = ?", (question,))
 
 
 def clear():
