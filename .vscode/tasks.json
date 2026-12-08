@@ -14,7 +14,8 @@
       "label": "SemCache: backend only (uvicorn)",
       "type": "process",
       "command": "${workspaceFolder}\\venv\\Scripts\\python.exe",
-      "args": ["-m", "uvicorn", "backend.main:app", "--port", "8000"],
+      "args": ["-m", "uvicorn", "backend.main:app", "--port", "8000",
+               "--reload", "--reload-dir", "backend"],
       "options": { "cwd": "${workspaceFolder}" },
       "isBackground": true,
       "presentation": { "reveal": "always", "panel": "dedicated" },
@@ -22,7 +23,7 @@
         "pattern": { "regexp": "^$" },
         "background": {
           "activeOnStart": true,
-          "beginsPattern": "Waiting for application startup",
+          "beginsPattern": "(Waiting for application startup|Started reloader process)",
           "endsPattern": "Application startup complete"
         }
       }

@@ -7,7 +7,8 @@ venv\Scripts\python.exe -m pip install -r requirements.txt
 ollama pull qwen3.5:4b
 ollama pull nomic-embed-text
 
-start "SemCache Backend" cmd /k venv\Scripts\python.exe -m uvicorn backend.main:app --port 8000
+rem --reload: edits saved in VS Code restart the server by themselves
+start "SemCache Backend" cmd /k venv\Scripts\python.exe -m uvicorn backend.main:app --port 8000 --reload --reload-dir backend
 
 :wait
 timeout /t 2 >nul
