@@ -257,6 +257,131 @@ async function loadBenchmark() {
       : "Ask a question twice to compare.";
 }
 
+// ---- "In details" box: every evaluation number in one place ----
+const percent = (value) => Math.round(value * 100) + "%";
+
+function detailsTable(headers, rows) {
+  const table = document.createElement("table");
+  const head = document.createElement("tr");
+  for (const name of headers) {
+    const cell = document.createElement("th");
+    cell.textContent = name;
+    head.append(cell);
+  }
+  table.append(head);
+  for (const row of rows) {
+    const tr = document.createElement("tr");
+    for (const item of row) {
+      const cell = document.createElement("td");
+      cell.textContent = item;
+      tr.append(cell);
+    }
+    table.append(tr);
+  }
+  return table;
+}
+
+function detailsHeading(text) {
+  const heading = document.createElement("h4");
+  heading.textContent = text;
+  return heading;
+}
+
+function detailsGraph(name, alt) {
+  const image = document.createElement("img");
+  image.src = "/graph/" + name;
+  image.alt = alt;
+  return image;
+}
+
+async function openDetails() {
+  const box = get("details-content");
+  box.innerHTML = "<p>Loading...</p>";
+  get("details-box").hidden = false;
+  const data = await send("/evaluation", "GET");
+  box.innerHTML = "";
+  if (data.error) {
+    box.textContent = data.error;
+    return;
+  }
+
+  const title = document.createElement("h3");
+  title.textContent = "Cache accuracy, in details";
+  const intro = document.createElement("p");
+  intro.textContent =
+    data.pairs + " question pairs, rules version " + data.prompt_version +
+    ". Precision = hits were right, recall = correct hits out of pairs that should hit, " +
+    "false hits = answers reused when they should not be.";
+  box.append(title, intro);
+
+  const modes = Object.keys(data.modes);
+  box.append(detailsHeading("No cache vs exact cache vs semantic cache"));
+  box.append(
+    detailsTable(
+      ["Mode", "Precision", "Recall", "False hits", "Model calls"],
+      modes.map((name) => {
+        const r = data.modes[name];
+        return [
+          name.charAt(0).toUpperCase() + name.slice(1),
+          percent(r.precision),
+          percent(r.recall),
+          percent(r.false_hit_rate),
+          r.model_calls,
+        ];
+      })
+    )
+  );
+  box.append(detailsGraph("cache_modes", "Accuracy of the three cache modes"));
+
+  box.append(detailsHeading("Research: Hinglish questions vs English"));
+  const language = data.semantic_by_language;
+  box.append(
+    detailsTable(
+      ["Language", "Pairs", "Recall", "False hits"],
+      [
+        ["English", "en"],
+        ["Hinglish", "hi"],
+        ["Mixed", "mix"],
+      ].map(([label, key]) => {
+        const r = language[key];
+        return [label, r.positives + r.negatives, percent(r.recall), percent(r.false_hit_rate)];
+      })
+    )
+  );
+  box.append(detailsGraph("language", "Semantic cache by language"));
+
+  box.append(detailsHeading("By pair kind"));
+  const kindNames = { repeat: "Same text", paraphrase: "Same meaning", numbers: "Different numbers", opposite: "Opposite words", topic: "Different question" };
+  const byKind = data.semantic_by_kind;
+  box.append(
+    detailsTable(
+      ["Pair kind", "Hit rate", "False hits"],
+      Object.keys(kindNames).map((key) =>
+        [kindNames[key], percent(byKind[key].recall), percent(byKind[key].false_hit_rate)])
+    )
+  );
+  box.append(detailsGraph("kinds", "Semantic cache by pair kind"));
+
+  box.append(detailsHeading("What a different similarity limit would do"));
+  const sweep = data.threshold_sweep;
+  box.append(
+    detailsTable(
+      ["Similarity needed", "Overall recall", "False hits", "English recall", "Hinglish recall"],
+      Object.keys(sweep).map((limit) => [
+        limit,
+        percent(sweep[limit].all.recall),
+        percent(sweep[limit].all.false_hit_rate),
+        percent(sweep[limit].en.recall),
+        percent(sweep[limit].hi.recall),
+      ])
+    )
+  );
+  box.append(detailsGraph("threshold", "Recall at different similarity limits"));
+}
+
+get("details").onclick = openDetails;
+get("details-close").onclick = () => (get("details-box").hidden = true);
+
 async function loadSettings() {
   const s = await send("/settings", "GET");
   get("models").textContent = "Chat model: " + s.chat_model + " | Embedding model: " + s.embed_model;

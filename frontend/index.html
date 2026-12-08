@@ -42,6 +42,14 @@
     @media (max-width: 600px) { aside { width: 140px; } .page, footer { padding: 12px; } }
     pre { background: var(--side); border: 1px solid var(--line); border-radius: 8px; padding: 12px; overflow-x: auto; }
     .badge { color: var(--muted); }
+    .more { background: var(--box); padding: 8px 14px; border-radius: 10px; font-size: 14px; }
+    .boxed { position: fixed; inset: 0; background: rgba(0, 0, 0, .55); display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 10; }
+    .box-inner { background: var(--side); border: 1px solid var(--line); border-radius: 14px; width: 100%; max-width: 760px; max-height: 86vh; overflow-y: auto; padding: 20px; }
+    .box-inner h3 { margin: 4px 0 12px; }
+    .box-inner h4 { margin: 20px 0 6px; color: var(--muted); font-weight: normal; font-size: 14px; }
+    .box-inner table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .box-inner td, .box-inner th { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+    .box-inner img { width: 100%; margin: 8px 0; background: #fff; border-radius: 8px; }
   </style>
 </head>
 <body>
@@ -105,6 +113,7 @@
             <div>From cache<b id="cache-time">-</b></div>
           </div>
           <p id="speed"></p>
+          <button id="details" class="more">In details</button>
         </div>
 
         <div id="settings" class="tab">
@@ -116,6 +125,13 @@
         </div>
       </div>
     </section>
+
+    <div id="details-box" class="boxed" hidden>
+      <div class="box-inner">
+        <button id="details-close">Close</button>
+        <div id="details-content"></div>
+      </div>
+    </div>
   </main>
 <script src="/app.js"></script>
 </body>

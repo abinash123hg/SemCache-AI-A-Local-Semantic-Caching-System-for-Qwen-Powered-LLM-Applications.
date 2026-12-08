@@ -1,6 +1,7 @@
 """The web server. Run: python -m uvicorn backend.main:app --port 8000"""
 
 import json
+import os
 import time
 
 from fastapi import FastAPI
@@ -146,6 +147,24 @@ def get_settings():
 def set_settings(body: Settings):
     cache.change_settings(body.similarity, body.hours)
     return {"message": "Saved."}
+
+
+# The evaluation numbers and graphs made by backend/evaluate.py, shown in the "In details" box.
+@app.get("/evaluation")
+def evaluation():
+    if not os.path.exists("docs/results.json"):
+        return {"error": "Run python -m backend.evaluate first."}
+    return FileResponse("docs/results.json", headers={"Cache-Control": "no-store"})
+
+
+GRAPHS = {"cache_modes", "language", "kinds", "threshold"}
+
+
+@app.get("/graph/{name}")
+def graph(name: str):
+    if name not in GRAPHS:
+        return {"error": "No such graph."}
+    return FileResponse("docs/graphs/" + name + ".svg", media_type="image/svg+xml")
 
 
 @app.get("/stats")
